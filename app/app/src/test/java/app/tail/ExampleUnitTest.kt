@@ -1,4 +1,4 @@
-package com.kotlin_compose_minimal
+package app.tail
 
 import org.junit.Test
 

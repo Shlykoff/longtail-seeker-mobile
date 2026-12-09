@@ -4,15 +4,20 @@ plugins {
 }
 
 android {
-    namespace = "com.kotlin_compose_minimal"
+    namespace = "app.tail"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.kotlin_compose_minimal"
+        applicationId = "app.tail"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+
+        // Backend base URL. Override: ./gradlew assembleDebug -PtailApiBase=http://10.0.2.2:8787/v1
+        val apiBase = (project.findProperty("tailApiBase") as String?)
+            ?: "https://us-central1-longtail-seeker-mobile.cloudfunctions.net/api/v1"
+        buildConfigField("String", "API_BASE", "\"$apiBase\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -33,6 +38,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -43,6 +49,15 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.compose.material.icons.extended)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
+    implementation(libs.camerax.core)
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.view)
+    implementation(libs.mlkit.barcode)
+    implementation(libs.glance.appwidget)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -50,6 +65,7 @@ dependencies {
     implementation(libs.multimult)
     implementation(libs.seeker.connect)
     implementation(libs.seeker.connect.compose)
+    implementation(libs.mwa.clientlib.ktx)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
