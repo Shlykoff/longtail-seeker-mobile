@@ -13,12 +13,13 @@ Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-ta
 - **Connect**: Seeker Connect on a certified Seeker, otherwise Mobile Wallet Adapter with Solflare, Phantom or any other wallet. Connecting also runs a free Sign-In with Solana (no transaction, no funds move).
 - **Scan**: QR code (CameraX + ML Kit, on device) or a pasted address. Verdict with 8 risk checks and a safety score, then the top holders and supply distribution.
 - **Buy**: Jupiter swap quote and order through the backend; the transaction is signed in the wallet.
-- **Alerts**: price, liquidity and top-10 holder thresholds, checked every minute by the backend.
+- **Alerts**: price, liquidity and top-10 holder thresholds, checked every minute by the backend. When one fires, the phone gets a push notification (Firebase Cloud Messaging); tapping it opens that token's verdict.
 - **Portfolio**: value, 24h change and PnL for the connected wallet.
+- **Home screen widget** (2x2 and 4x2, Jetpack Glance): portfolio value, 24h change, a red-flag badge and a sparkline. It reloads on its own and opens the Portfolio tab.
 - **RWA**: tokenized stocks, ETFs and commodities with price, chart and the Solana tokens that track them.
 - Dark theme and a component library that mirror the Figma file one to one (Inter and JetBrains Mono).
 
-Not done yet: push notifications on the phone (FCM), home screen widget, light theme.
+Not done yet: a one-tap Buy action inside the alert notification, light theme.
 
 ## How the CoinGecko API is used
 
@@ -48,6 +49,7 @@ Verdict rules are in [`functions/src/verdict.ts`](functions/src/verdict.ts). Unk
 - `app/`: Kotlin, Jetpack Compose (Material 3), CameraX, ML Kit, Coil, Seeker Connect, MWA. minSdk 26, arm64 and armeabi-v7a.
 - `functions/`: Firebase Cloud Functions v2 (TypeScript), Firestore for alerts and devices. API contract: [`functions/API.md`](functions/API.md).
 - Swaps: Jupiter Swap v2, proxied by the backend.
+- Push: Firebase Cloud Messaging. `app/app/google-services.json` is the Firebase client config (it holds no secret); without it the app does not build.
 
 ## Design system
 
@@ -104,7 +106,7 @@ The Firebase project must be on the Blaze plan with the Cloud Billing API enable
 ## Layout
 
 ```
-app/        Android app (package app.tail): data/ (API client, models), ui/ (feature screens, theme/, components/ = Figma library), wallet/
+app/        Android app (package app.tail): data/ (API client, models), ui/ (feature screens, theme/, components/ = Figma library), wallet/, push/ (FCM), widget/ (Glance)
 functions/  backend, tests, API.md
 ```
 

@@ -1,10 +1,14 @@
 package app.tail
 
 import android.graphics.Color
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -19,7 +23,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import app.tail.data.Level
 import app.tail.ui.alerts.AlertTarget
 import app.tail.ui.alerts.AlertsScreen
@@ -34,6 +37,8 @@ import app.tail.ui.scan.BuySheet
 import app.tail.ui.scan.HoldersScreen
 import app.tail.ui.scan.ScanScreen
 import app.tail.ui.scan.VerdictScreen
+import app.tail.push.Push
+import app.tail.widget.PortfolioWidget
 import app.tail.ui.theme.TailTheme
 import com.solana.mobilewalletadapter.clientlib.ActivityResultSender
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogs
@@ -41,6 +46,7 @@ import com.solanamobile.seekerconnect.compose.SeekerConnectDialogs
 class MainActivity : ComponentActivity() {
     // Must exist before the activity is STARTED: it registers the activity-result launcher used by plain MWA.
     private val mwaSender = ActivityResultSender(this)
+    private val vm: MainViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,13 +56,32 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             TailTheme {
-                val vm: MainViewModel = viewModel()
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
                     TailApp(vm, this@MainActivity, mwaSender)
                 }
                 SeekerConnectDialogs(vm.wallet.dialogs)
             }
         }
+        if (savedInstanceState == null) handleLaunchIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleLaunchIntent(intent)
+    }
+
+    /** Alert notification (token address) or the home-screen widget (portfolio tab). Extras are consumed once so rotation does not repeat them. */
+    private fun handleLaunchIntent(intent: Intent?) {
+        intent ?: return
+        if (intent.getStringExtra(PortfolioWidget.EXTRA_TAB) == PortfolioWidget.TAB_PORTFOLIO) {
+            intent.removeExtra(PortfolioWidget.EXTRA_TAB)
+            vm.selectTab(Tab.PORTFOLIO)
+            return
+        }
+        val address = intent.takeIf { it.getStringExtra(Push.EXTRA_TYPE) == Push.TYPE_ALERT }?.getStringExtra(Push.EXTRA_TOKEN) ?: return
+        intent.removeExtra(Push.EXTRA_TYPE)
+        intent.removeExtra(Push.EXTRA_TOKEN)
+        vm.openFromPush(address)
     }
 }
 
@@ -94,6 +119,12 @@ fun TailApp(vm: MainViewModel, activity: ComponentActivity, sender: ActivityResu
     LaunchedEffect(snack) { snack?.let { snackbar.showSnackbar(it); vm.snack.value = null } }
 
     BackHandler(enabled = stack.isNotEmpty() || buy.open) { vm.back() }
+
+    // Alerts are useless without notifications: ask in context, the first time the user starts creating one.
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(alertTarget != null) {
+        if (alertTarget != null && !Push.canNotify(activity)) notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
 
     androidx.compose.runtime.CompositionLocalProvider(app.tail.ui.components.LocalDisconnect provides { vm.disconnect() }) {
     Scaffold(

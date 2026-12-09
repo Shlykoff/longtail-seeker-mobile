@@ -31,6 +31,9 @@ Score = 100 minus penalties, then severity gates decide the level, and the score
 
 ## Push
 Alerts fire once. Data payload: `{ type: "alert", alertId, token, kind, value }`. Android channel id: `alerts`.
+The message carries both `notification` (title, body) and `data`. In the background Android shows the notification itself; in the foreground the app builds it
+(`push/Push.kt`). Either way the tap opens the app with the same extras (`type`, `token`) and the app lands on that token's verdict. The app also accepts a data-only message
+with `title` and `body` in `data`, which is what the planned Swap shortcut (an extra Buy action on the notification) needs.
 The scheduler (`checkAlerts`, every minute) checks price and liquidity each minute and holder share every 10 minutes.
 
 ## Config

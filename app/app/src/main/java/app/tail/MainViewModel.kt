@@ -5,8 +5,14 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.tail.data.*
+import app.tail.push.Push
+import app.tail.widget.PortfolioWidget
+import app.tail.widget.WidgetData
+import app.tail.widget.WidgetStore
+import androidx.glance.appwidget.updateAll
 import app.tail.wallet.ConnectResult
 import app.tail.wallet.WalletManager
+import com.google.firebase.messaging.FirebaseMessaging
 import com.solana.mobilewalletadapter.clientlib.ActivityResultSender
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -87,6 +93,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _buy = MutableStateFlow(BuyUi())
     val buy: StateFlow<BuyUi> = _buy.asStateFlow()
 
+    init {
+        Push.ensureChannel(application)
+        registerPushToken()
+        // The widget fetches by wallet address on its own schedule. A null address at start only means "not loaded yet", so never clear here.
+        viewModelScope.launch {
+            wallet.address.collect { a ->
+                val store = WidgetStore(application)
+                if (a != null && store.wallet != a) {
+                    // New or switched wallet: drop the old snapshot and let the widget load this wallet right away.
+                    store.clear(); store.wallet = a
+                    runCatching { PortfolioWidget().updateAll(application) }
+                }
+            }
+        }
+    }
+
+    // ---- push ----
+    /** Hands the FCM token to the backend so the scheduler can reach this install. Safe to repeat; failures are retried on the next start. */
+    private fun registerPushToken() {
+        runCatching {
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                viewModelScope.launch { runCatching { api.registerDevice(token) } }
+            }
+        }
+    }
+
+    /** Tapping an alert notification: land on that token's verdict. */
+    fun openFromPush(address: String) {
+        _stack.value = emptyList()
+        analyze(address)
+    }
+
     // ---- navigation ----
     fun selectTab(t: Tab) { tab.value = t; _stack.value = emptyList(); onTabShown(t) }
     fun push(r: Route) { _stack.update { it + r } }
@@ -124,7 +162,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun disconnect() {
-        viewModelScope.launch { wallet.disconnect(); _portfolio.value = Load.Idle }
+        viewModelScope.launch {
+            wallet.disconnect(); _portfolio.value = Load.Idle
+            WidgetStore(getApplication()).clear()
+            runCatching { PortfolioWidget().updateAll(getApplication()) }
+        }
+    }
+
+    /** Leaves the loaded portfolio for the home-screen widget so it is fresh the moment the user looks at it. */
+    private suspend fun refreshWidget(p: Portfolio, prices: Map<String, PriceRow>) {
+        val snap = WidgetData.snapshotOf(p, prices) ?: return
+        WidgetStore(getApplication()).save(snap)
+        runCatching { PortfolioWidget().updateAll(getApplication()) }
     }
 
     // ---- scan ----
@@ -169,6 +218,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 // 24h change per holding comes from the cheap batched price call, not from the heavy portfolio call.
                 val addrs = p.holdings.map { it.address }.filter { it.isNotBlank() }.distinct().take(30)
                 _portfolioPrices.value = if (addrs.isEmpty()) emptyMap() else runCatching { api.prices(addrs) }.getOrDefault(emptyMap())
+                refreshWidget(p, _portfolioPrices.value)
             } catch (e: ApiException) {
                 _portfolio.value = Load.Err(e.message ?: "Could not load the portfolio.")
             }

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "831682795478",
+    "project_id": "longtail-seeker-mobile",
+    "storage_bucket": "longtail-seeker-mobile.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:831682795478:android:5de9f78f59996962193677",
+        "android_client_info": {
+          "package_name": "app.tail"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBRyIa6ttI_wd__Vb4GDDjMVv6Qz4DOp38"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

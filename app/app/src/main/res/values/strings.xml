@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Tail</string>
+    <string name="widget_name">Tail portfolio</string>
+    <string name="widget_description">Portfolio value, 24h change and red flags from Coingecko data.</string>
 </resources>
