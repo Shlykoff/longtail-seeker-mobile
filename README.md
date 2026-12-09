@@ -16,7 +16,7 @@ Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-ta
 - **Alerts**: price, liquidity and top-10 holder thresholds, checked every minute by the backend.
 - **Portfolio**: value, 24h change and PnL for the connected wallet.
 - **RWA**: tokenized stocks, ETFs and commodities with price, chart and the Solana tokens that track them.
-- Dark theme from the Figma design (Inter and JetBrains Mono).
+- Dark theme and a component library that mirror the Figma file one to one (Inter and JetBrains Mono).
 
 Not done yet: push notifications on the phone (FCM), home screen widget, light theme.
 
@@ -48,6 +48,23 @@ Verdict rules are in [`functions/src/verdict.ts`](functions/src/verdict.ts). Unk
 - `app/`: Kotlin, Jetpack Compose (Material 3), CameraX, ML Kit, Coil, Seeker Connect, MWA. minSdk 26, arm64 and armeabi-v7a.
 - `functions/`: Firebase Cloud Functions v2 (TypeScript), Firestore for alerts and devices. API contract: [`functions/API.md`](functions/API.md).
 - Swaps: Jupiter Swap v2, proxied by the backend.
+
+## Design system
+
+The Figma file has a component library (Components page) and every screen is built from it. The Compose code follows the same split:
+screens in `ui/<feature>/` only compose components from `ui/components/`, which mirror the Figma component sets by name and variant.
+
+| File | Components (Figma name) |
+|---|---|
+| `Buttons.kt` | `TailButton` (Button: Primary, Tonal, Outline, Text, Danger, sizes L and M), `TailIconButton` (IconButton) |
+| `Indicators.kt` | `VerdictBadge`, `TailChip` / `TagChip` (Chip), `PriceChange`, `TokenAvatar`, `Sparkline`, `ScoreGauge`, `TailSwitch` |
+| `Fields.kt` | `TailTextField` (TextField: default, focused, filled, error) |
+| `Rows.kt` | `TokenRow`, `CheckRow`, `HolderRow`, `AlertRow`, `StatTile` |
+| `Bars.kt` | `TopAppBar` (title and back), `BottomNav` with `NavItem`, `WalletChip` |
+| `Layout.kt` | `TailDivider`, `Attribution`, `SectionTitle`, `TailCard` / `CardList`, `Banner`, `TailSheet`, `Skeleton`, `AddressChip` |
+| `TailIcons.kt` | the 29 Figma icons (24 px grid, 2 px round strokes) |
+
+Colors, type and radii come from the Figma variables (`ui/theme/`). New UI starts as a Figma component, then gets a composable with the same name.
 
 ## Build and run
 
@@ -87,7 +104,7 @@ The Firebase project must be on the Blaze plan with the Cloud Billing API enable
 ## Layout
 
 ```
-app/        Android app (package app.tail): data/ (API client, models), ui/ (screens, theme, components), wallet/
+app/        Android app (package app.tail): data/ (API client, models), ui/ (feature screens, theme/, components/ = Figma library), wallet/
 functions/  backend, tests, API.md
 ```
 

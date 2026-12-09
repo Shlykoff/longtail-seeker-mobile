@@ -24,7 +24,7 @@ import app.tail.data.Level
 import app.tail.ui.alerts.AlertTarget
 import app.tail.ui.alerts.AlertsScreen
 import app.tail.ui.alerts.CreateAlertSheet
-import app.tail.ui.components.BottomBar
+import app.tail.ui.components.BottomNav
 import app.tail.ui.connect.ConnectScreen
 import app.tail.ui.connect.InstallWalletSheet
 import app.tail.ui.portfolio.PortfolioScreen
@@ -99,7 +99,7 @@ fun TailApp(vm: MainViewModel, activity: ComponentActivity, sender: ActivityResu
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = { if (stack.isEmpty()) BottomBar(tab, vm::selectTab) },
+        bottomBar = { if (stack.isEmpty()) BottomNav(tab, vm::selectTab) },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
             when (val route = stack.lastOrNull()) {

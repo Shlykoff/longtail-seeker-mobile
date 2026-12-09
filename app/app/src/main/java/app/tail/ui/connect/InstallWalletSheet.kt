@@ -4,16 +4,16 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import app.tail.ui.components.PrimaryButton
-import app.tail.ui.components.SecondaryButton
+import app.tail.ui.components.ButtonSize
+import app.tail.ui.components.ButtonStyle
+import app.tail.ui.components.TailButton
+import app.tail.ui.components.TailSheet
 
 private const val SOLFLARE = "com.solflare.mobile"
 private const val PHANTOM = "app.phantom"
@@ -27,20 +27,16 @@ private fun openStore(context: Context, pkg: String) {
 }
 
 /** Shown when no Mobile Wallet Adapter wallet is installed (a Seeker has one built in; other phones need Solflare or Phantom). */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InstallWalletSheet(onRetry: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("No wallet found", style = MaterialTheme.typography.headlineSmall)
-            Text(
-                "Tail signs everything in your wallet through Mobile Wallet Adapter. Seeker has one built in. On other phones, install a familiar wallet such as Solflare or Phantom, set it up, then come back and connect.",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            PrimaryButton("Get Solflare", { openStore(context, SOLFLARE) })
-            SecondaryButton("Get Phantom", { openStore(context, PHANTOM) })
-            TextButton(onClick = { onDismiss(); onRetry() }, Modifier.align(Alignment.CenterHorizontally)) { Text("I installed one, connect") }
-        }
+    TailSheet(onDismiss, title = "No wallet found") {
+        Text(
+            "Tail signs everything in your wallet through Mobile Wallet Adapter. Seeker has one built in. On other phones, install a familiar wallet such as Solflare or Phantom, set it up, then come back and connect.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TailButton("Get Solflare", { openStore(context, SOLFLARE) }, Modifier.fillMaxWidth())
+        TailButton("Get Phantom", { openStore(context, PHANTOM) }, Modifier.fillMaxWidth(), style = ButtonStyle.Outline)
+        TailButton("I installed one, connect", { onDismiss(); onRetry() }, Modifier.fillMaxWidth(), style = ButtonStyle.Text, size = ButtonSize.M)
     }
 }
