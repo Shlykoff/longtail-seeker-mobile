@@ -117,7 +117,8 @@ function tiered(
   return check(id, label, "pass", 0, describe(v, false), "");
 }
 
-const usd = (n: number) => (n >= 1000 ? `$${Math.round(n / 1000)}K` : `$${Math.round(n)}`);
+const usd = (n: number) =>
+  n >= 1e9 ? `$${Math.round(n / 1e7) / 100}B` : n >= 1e6 ? `$${Math.round(n / 1e4) / 100}M` : n >= 1000 ? `$${Math.round(n / 1000)}K` : `$${Math.round(n)}`;
 const pct = (n: number) => `${Math.round(n * 10) / 10}%`;
 const age = (hours: number) => (hours < 48 ? `${Math.max(1, Math.round(hours))}h` : `${Math.round(hours / 24)}d`);
 
