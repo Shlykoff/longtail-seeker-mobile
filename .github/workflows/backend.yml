@@ -1,0 +1,71 @@
+name: Backend
+
+on:
+  push:
+    branches: [main]
+    paths: ["functions/**", "firebase.json", "firestore.rules", "firestore.indexes.json", ".github/workflows/backend.yml"]
+  pull_request:
+    paths: ["functions/**", "firebase.json", "firestore.rules", "firestore.indexes.json", ".github/workflows/backend.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: functions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Test
+        run: npm test
+
+  # Secrets exist only here, and only for pushes to main or a manual run. Never pull_request_target.
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        working-directory: functions
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+      - name: Write functions/.env (runner only, never committed)
+        env:
+          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+          JUPITER_API_KEY: ${{ secrets.JUPITER_API_KEY }}
+        run: |
+          test -n "$COINGECKO_API_KEY" || { echo "::error::COINGECKO_API_KEY secret is empty"; exit 1; }
+          umask 077
+          printf 'COINGECKO_API_KEY=%s\n' "$COINGECKO_API_KEY" > functions/.env
+          if [ -n "$JUPITER_API_KEY" ]; then printf 'JUPITER_API_KEY=%s\n' "$JUPITER_API_KEY" >> functions/.env; fi
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+      - name: Deploy functions and Firestore
+        env:
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+        run: npx --yes firebase-tools@15.38.1 deploy --only functions,firestore --project "$FIREBASE_PROJECT_ID" --non-interactive --force
+      - name: Remove .env
+        if: always()
+        run: rm -f functions/.env

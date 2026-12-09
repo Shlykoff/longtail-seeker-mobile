@@ -1,0 +1,14 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+local.properties
+android/app/build/
+build/
+dist/
+.expo/
+.DS_Store
+*-debug.log
+functions/lib/
