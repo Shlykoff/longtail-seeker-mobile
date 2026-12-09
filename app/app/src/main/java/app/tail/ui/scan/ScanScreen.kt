@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -55,11 +56,18 @@ fun ScanScreen(
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hasCamera = it }
     val address = extractAddress(text)
 
+    LaunchedEffect(Unit) { if (!hasCamera) permission.launch(Manifest.permission.CAMERA) }
+
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).imePadding()) {
         TailTopBar("Scan", trailing = { WalletPill(wallet) })
+        Spacer(Modifier.height(8.dp))
+        // Camera viewport, 328 x 232: Figma "Camera viewport"
+        val viewportShape = RoundedCornerShape(24.dp)
         Box(
-            Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(256.dp)
-                .clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest),
+            Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(232.dp)
+                .clip(viewportShape).background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, viewportShape)
+                .then(if (hasCamera) Modifier else Modifier.clickable { permission.launch(Manifest.permission.CAMERA) }),
         ) {
             if (hasCamera) {
                 QrScannerView(torch, onCode = { raw ->
@@ -67,60 +75,59 @@ fun ScanScreen(
                     if (a != null && !handled) { handled = true; onAnalyze(a) }
                 }, modifier = Modifier.fillMaxSize())
             }
-            val bracket = MaterialTheme.colorScheme.primary
-            Canvas(Modifier.align(Alignment.Center).offset(y = (-28).dp).size(96.dp)) {
-                val c = bracket
-                val len = 24.dp.toPx(); val w = 3.dp.toPx()
-                fun corner(x: Float, y: Float, dx: Float, dy: Float) {
-                    drawLine(c, Offset(x, y), Offset(x + dx * len, y), w, StrokeCap.Round)
-                    drawLine(c, Offset(x, y), Offset(x, y + dy * len), w, StrokeCap.Round)
-                }
-                corner(0f, 0f, 1f, 1f); corner(size.width, 0f, -1f, 1f); corner(0f, size.height, 1f, -1f); corner(size.width, size.height, -1f, -1f)
-            }
-            if (!hasCamera) {
-                Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Point the camera at a token QR code", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(onClick = { permission.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
-                }
-            } else {
-                Text("Point the camera at a token QR code", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp))
-                FilledIconButton(onClick = { torch = !torch }, modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                    Icon(if (torch) Icons.Rounded.FlashOn else Icons.Rounded.FlashOff, "Flashlight")
-                }
+            Icon(TailIcons.Viewfinder, null, Modifier.align(Alignment.TopCenter).padding(top = 38.dp).size(120.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(
+                if (hasCamera) "Point the camera at a token QR code" else "Tap to allow camera access",
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (hasCamera) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 174.dp),
+            )
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(8.dp).size(48.dp).clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable { if (hasCamera) torch = !torch else permission.launch(Manifest.permission.CAMERA) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(TailIcons.Bolt, "Flashlight", tint = if (torch) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
             }
         }
 
         Spacer(Modifier.height(16.dp))
-        Text("Token address", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
-        Spacer(Modifier.height(6.dp))
+        Text("Token address", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
+        Spacer(Modifier.height(4.dp))
         OutlinedTextField(
             value = text, onValueChange = { text = it }, singleLine = true,
             modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
             leadingIcon = { Icon(Icons.Rounded.Search, null) },
+            trailingIcon = if (text.isNotEmpty()) ({ IconButton(onClick = { text = "" }) { Icon(Icons.Rounded.Close, "Clear") } }) else null,
             placeholder = { Text("Paste or scan a token address") },
             textStyle = Mono.body,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { address?.let(onAnalyze) }),
-            colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant),
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
         )
         Text(
             error ?: "Solana token mint address", style = MaterialTheme.typography.bodySmall,
             color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(16.dp))
         PrimaryButton("Analyze token", onClick = { address?.let(onAnalyze) }, enabled = address != null, modifier = Modifier.padding(horizontal = 16.dp))
 
         if (recents.isNotEmpty()) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
             SectionTitle("Recent scans", action = "Clear", onAction = onClearRecents)
+            Spacer(Modifier.height(8.dp))
             TailCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
-                recents.forEachIndexed { i, r ->
+                recents.forEach { r ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { onAnalyze(r.address) }.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        Modifier.fillMaxWidth().clickable { onAnalyze(r.address) }.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         TokenAvatar(r.name, r.imageUrl)
                         Column(Modifier.weight(1f)) {
@@ -135,7 +142,6 @@ fun ScanScreen(
                             ChangeText(r.change24hPct)
                         }
                     }
-                    if (i < recents.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
         }

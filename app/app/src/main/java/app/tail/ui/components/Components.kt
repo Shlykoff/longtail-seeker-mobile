@@ -59,11 +59,11 @@ fun WalletPill(address: String?) {
     val disconnect = LocalDisconnect.current
     Box {
         Row(
-            Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable { menu = true }.padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable { menu = true }.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(Icons.Rounded.AccountBalanceWallet, null, Modifier.size(16.dp))
+            Icon(TailIcons.Wallet, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(shortAddress(address, 4, 4), style = Mono.label)
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -208,13 +208,13 @@ fun StatTile(label: String, value: String, caption: String?, modifier: Modifier 
 
 @Composable
 fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(Modifier.fillMaxWidth().navigationBarsPadding().height(80.dp), verticalAlignment = Alignment.CenterVertically) {
             for ((tab, icon, label) in listOf(
-                Triple(Tab.SCAN, Icons.Rounded.QrCodeScanner, "Scan"),
-                Triple(Tab.ALERTS, Icons.Rounded.Notifications, "Alerts"),
-                Triple(Tab.PORTFOLIO, Icons.Rounded.AccountBalanceWallet, "Portfolio"),
-                Triple(Tab.RWA, Icons.Rounded.AccountBalance, "RWA"),
+                Triple(Tab.SCAN, TailIcons.Scan, "Scan"),
+                Triple(Tab.ALERTS, TailIcons.Bell, "Alerts"),
+                Triple(Tab.PORTFOLIO, TailIcons.Wallet, "Portfolio"),
+                Triple(Tab.RWA, TailIcons.Bank, "RWA"),
             )) {
                 val active = tab == selected
                 Column(
