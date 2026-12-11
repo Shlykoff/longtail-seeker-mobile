@@ -174,7 +174,8 @@ fun HolderRowSkeleton(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Skeleton(Modifier.width(16.dp).height(16.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // 16 + 12 + 4 = the 20 + 8 + 4 of a real row, so the row is 56 dp either way.
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Skeleton(Modifier.width(120.dp).height(16.dp))
             Skeleton(Modifier.fillMaxWidth().height(4.dp), CircleShape)
         }
@@ -222,12 +223,14 @@ fun AlertRowSkeleton(modifier: Modifier = Modifier) {
 /** Figma "StatTile" while its number loads. */
 @Composable
 fun StatTileSkeleton(modifier: Modifier = Modifier) {
-    TailCard(modifier) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Skeleton(Modifier.width(72.dp).height(14.dp))
-            Skeleton(Modifier.width(96.dp).height(24.dp))
-            Skeleton(Modifier.width(64.dp).height(12.dp))
-        }
+    // Same box as StatTile (12 dp radius and padding): 12 + 12 + 20 + 12 + 12 = the 68 dp of its three text lines, so the tile is 92 dp either way.
+    Column(
+        modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Skeleton(Modifier.width(72.dp).height(12.dp))
+        Skeleton(Modifier.width(96.dp).height(20.dp))
+        Skeleton(Modifier.width(64.dp).height(12.dp))
     }
 }
 
