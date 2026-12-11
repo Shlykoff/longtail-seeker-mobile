@@ -19,3 +19,7 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Room (via WorkManager) instantiates the generated *_Impl through reflection; R8 otherwise strips its public no-arg constructor and the
+# release build crashes at startup with "Failed to create an instance of androidx.work.impl.WorkDatabase".
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
