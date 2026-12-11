@@ -2,8 +2,13 @@ package app.tail
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
 import app.tail.data.*
 import app.tail.push.Push
 import app.tail.widget.PortfolioWidget
@@ -14,10 +19,15 @@ import app.tail.wallet.ConnectResult
 import app.tail.wallet.WalletManager
 import com.google.firebase.messaging.FirebaseMessaging
 import com.solana.mobilewalletadapter.clientlib.ActivityResultSender
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Base64
@@ -52,7 +62,8 @@ data class BuyUi(
     val doneSignature: String? = null,
 )
 
-data class AlertsUi(val alerts: Load<List<AlertItem>> = Load.Idle, val nowPrices: Map<String, PriceRow> = emptyMap())
+/** What the RWA list shows: an asset type (null = all) and a search text (empty = browse by market cap). */
+data class RwaFilter(val type: String? = null, val q: String = "")
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val store = Store(application)
@@ -72,18 +83,55 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val holders: StateFlow<Pair<String, Load<HoldersResponse>>?> = _holders.asStateFlow()
     val scanError = MutableStateFlow<String?>(null)
 
-    // Portfolio, alerts, RWA
-    private val _portfolio = MutableStateFlow<Load<Portfolio>>(Load.Idle)
-    val portfolio: StateFlow<Load<Portfolio>> = _portfolio.asStateFlow()
-    private val _portfolioPrices = MutableStateFlow<Map<String, PriceRow>>(emptyMap())
-    val portfolioPrices: StateFlow<Map<String, PriceRow>> = _portfolioPrices.asStateFlow()
-    private val _alerts = MutableStateFlow(AlertsUi())
-    val alertsUi: StateFlow<AlertsUi> = _alerts.asStateFlow()
+    // Portfolio: the first page's figures (whole-wallet total, PnL, flags) next to the holdings, which load page by page while scrolling.
+    private val _portfolioHead = MutableStateFlow<Portfolio?>(null)
+    val portfolioHead: StateFlow<Portfolio?> = _portfolioHead.asStateFlow()
+    private var portfolioLoadedAt = 0L
+    val portfolioListState = LazyListState()
+
+    // RWA: the list follows [rwaFilter]; the search text is applied 350 ms after the last key press.
+    private val _rwaFilter = MutableStateFlow(RwaFilter())
+    val rwaFilter: StateFlow<RwaFilter> = _rwaFilter.asStateFlow()
+    val rwaText = MutableStateFlow("")
+    private val _rwaTotal = MutableStateFlow<Int?>(null)
+    val rwaTotal: StateFlow<Int?> = _rwaTotal.asStateFlow()
+    private var rwaLoadedAt = 0L
+    private var rwaSearchJob: Job? = null
+    val rwaListState = LazyListState()
+
+    private val _alerts = MutableStateFlow<Load<List<AlertItem>>>(Load.Idle)
+    val alerts: StateFlow<Load<List<AlertItem>>> = _alerts.asStateFlow()
     val snack = MutableStateFlow<String?>(null)
-    private val _rwaList = MutableStateFlow<Pair<String?, Load<List<RwaRow>>>>(null to Load.Idle)
-    val rwaList: StateFlow<Pair<String?, Load<List<RwaRow>>>> = _rwaList.asStateFlow()
     private val _rwaDetail = MutableStateFlow<Triple<String, Int, Load<RwaDetail>>?>(null)
     val rwaDetail: StateFlow<Triple<String, Int, Load<RwaDetail>>?> = _rwaDetail.asStateFlow()
+
+    /** Holdings of the connected wallet. Cached in the view model, so a tab switch or a rotation shows them at once instead of loading again. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val portfolioPaging: Flow<PagingData<Holding>> = wallet.address.flatMapLatest { addr ->
+        _portfolioHead.value = null
+        if (addr == null) flowOf(PagingData.empty())
+        else Pager(PagingConfig(pageSize = PORTFOLIO_PAGE, initialLoadSize = PORTFOLIO_PAGE, prefetchDistance = PREFETCH, enablePlaceholders = false)) {
+            CursorSource({ it.key }) { cursor, limit ->
+                val p = api.portfolio(addr, limit, cursor)
+                if (cursor == null) onPortfolioHead(p)
+                CursorPage(p.holdings, p.total, p.next)
+            }
+        }.flow
+    }.cachedIn(viewModelScope)
+
+    /** Tokenized assets for the current filter, by market cap or best match first. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val rwaPaging: Flow<PagingData<RwaRow>> = _rwaFilter.flatMapLatest { f ->
+        _rwaTotal.value = null
+        Pager(PagingConfig(pageSize = RWA_PAGE, initialLoadSize = RWA_PAGE, prefetchDistance = PREFETCH, enablePlaceholders = false)) {
+            CursorSource({ it.id }) { cursor, limit ->
+                val page = api.rwaPage(f.type, f.q, limit, cursor)
+                _rwaTotal.value = page.total
+                if (cursor == null) rwaLoadedAt = System.currentTimeMillis()
+                page
+            }
+        }.flow
+    }.cachedIn(viewModelScope)
 
     // Wallet / buy
     val walletMessage = MutableStateFlow<String?>(null)
@@ -137,12 +185,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onTabShown(t: Tab = tab.value) {
-        val addr = wallet.address.value
         when (t) {
             Tab.ALERTS -> loadAlerts()
-            Tab.PORTFOLIO -> if (addr != null && _portfolio.value is Load.Idle) loadPortfolio()
-            Tab.RWA -> if (_rwaList.value.second is Load.Idle) loadRwa(null)
-            Tab.SCAN -> Unit
+            Tab.PORTFOLIO, Tab.RWA, Tab.SCAN -> Unit // lists load when their screen first collects them
         }
     }
 
@@ -157,24 +202,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 is ConnectResult.Error -> walletMessage.value = r.message
             }
             walletBusy.value = false
-            if (wallet.address.value != null) { _portfolio.value = Load.Idle; onTabShown() }
         }
     }
 
     fun disconnect() {
         viewModelScope.launch {
-            wallet.disconnect(); _portfolio.value = Load.Idle
+            wallet.disconnect()
             WidgetStore(getApplication()).clear()
             runCatching { PortfolioWidget().updateAll(getApplication()) }
         }
     }
 
-    /** Leaves the loaded portfolio for the home-screen widget so it is fresh the moment the user looks at it. */
-    private suspend fun refreshWidget(p: Portfolio, prices: Map<String, PriceRow>) {
-        val snap = WidgetData.snapshotOf(p, prices) ?: return
-        WidgetStore(getApplication()).save(snap)
-        runCatching { PortfolioWidget().updateAll(getApplication()) }
+    /** The first page of a (re)load: keeps the wallet's figures, and leaves them for the home-screen widget so it is fresh the moment the user looks at it. */
+    private fun onPortfolioHead(p: Portfolio) {
+        _portfolioHead.value = p
+        portfolioLoadedAt = System.currentTimeMillis()
+        val snap = WidgetData.snapshotOf(p) ?: return
+        viewModelScope.launch {
+            WidgetStore(getApplication()).save(snap)
+            runCatching { PortfolioWidget().updateAll(getApplication()) }
+        }
     }
+
+    /** True when the shown portfolio is older than a minute: the screen then reloads it in the background. */
+    fun portfolioStale() = isStale(portfolioLoadedAt)
+    fun rwaStale() = isStale(rwaLoadedAt)
+    private fun isStale(loadedAt: Long) = loadedAt != 0L && System.currentTimeMillis() - loadedAt > STALE_AFTER_MS
 
     // ---- scan ----
     fun analyze(address: String) {
@@ -183,6 +236,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _holders.value = null
         push(Route.Verdict(a))
         loadAnalysis(a)
+        loadHolders(a) // the address is all it needs, so it runs beside the token instead of after it
     }
 
     fun loadAnalysis(address: String) {
@@ -201,40 +255,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun loadHolders(address: String) {
         _holders.value = address to Load.Loading
         viewModelScope.launch {
-            _holders.value = address to try { Load.Ok(api.holders(address, 10)) } catch (e: ApiException) { Load.Err(e.message ?: "Could not load holders.") }
+            _holders.value = address to try { Load.Ok(api.holders(address, HOLDERS_LIMIT)) } catch (e: ApiException) { Load.Err(e.message ?: "Could not load holders.") }
         }
     }
 
     fun clearRecents() { store.clearRecents(); _recents.value = emptyList() }
 
-    // ---- portfolio ----
-    fun loadPortfolio() {
-        val addr = wallet.address.value ?: return
-        _portfolio.value = Load.Loading
-        viewModelScope.launch {
-            try {
-                val p = api.portfolio(addr)
-                _portfolio.value = Load.Ok(p)
-                // 24h change per holding comes from the cheap batched price call, not from the heavy portfolio call.
-                val addrs = p.holdings.map { it.address }.filter { it.isNotBlank() }.distinct().take(30)
-                _portfolioPrices.value = if (addrs.isEmpty()) emptyMap() else runCatching { api.prices(addrs) }.getOrDefault(emptyMap())
-                refreshWidget(p, _portfolioPrices.value)
-            } catch (e: ApiException) {
-                _portfolio.value = Load.Err(e.message ?: "Could not load the portfolio.")
-            }
-        }
-    }
-
     // ---- alerts ----
+    /** One request (the list carries the live prices). The list on screen stays while it reloads; a failed reload then says so and keeps it. */
     fun loadAlerts() {
-        _alerts.update { it.copy(alerts = Load.Loading) }
+        if (_alerts.value !is Load.Ok) _alerts.value = Load.Loading
         viewModelScope.launch {
             try {
-                val list = api.alerts()
-                val prices = if (list.isEmpty()) emptyMap() else runCatching { api.prices(list.map { it.token }.distinct().take(30)) }.getOrDefault(emptyMap())
-                _alerts.value = AlertsUi(Load.Ok(list), prices)
+                _alerts.value = Load.Ok(api.alerts())
             } catch (e: ApiException) {
-                _alerts.update { it.copy(alerts = Load.Err(e.message ?: "Could not load alerts.")) }
+                if (_alerts.value is Load.Ok) snack.value = "Could not refresh alerts. Showing the last list."
+                else _alerts.value = Load.Err(e.message ?: "Could not load alerts.")
             }
         }
     }
@@ -259,10 +295,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // ---- RWA ----
-    fun loadRwa(type: String?) {
-        _rwaList.value = type to Load.Loading
-        viewModelScope.launch {
-            _rwaList.value = type to try { Load.Ok(api.rwaList(type)) } catch (e: ApiException) { Load.Err(e.message ?: "Could not load RWA markets.") }
+    fun setRwaType(type: String?) {
+        if (_rwaFilter.value.type == type) return
+        _rwaFilter.update { it.copy(type = type) }
+        viewModelScope.launch { rwaListState.scrollToItem(0) }
+    }
+
+    fun setRwaSearch(text: String) {
+        rwaText.value = text
+        rwaSearchJob?.cancel()
+        rwaSearchJob = viewModelScope.launch {
+            if (text.isNotBlank()) delay(SEARCH_DEBOUNCE_MS)
+            val q = text.trim()
+            if (_rwaFilter.value.q != q) {
+                _rwaFilter.update { it.copy(q = q) }
+                rwaListState.scrollToItem(0)
+            }
         }
     }
 
@@ -279,7 +327,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshEstimate(target.address)
         val addr = wallet.address.value
         if (addr != null) viewModelScope.launch {
-            val bal = (_portfolio.value as? Load.Ok)?.value ?: runCatching { api.portfolio(addr) }.getOrNull()
+            val bal = _portfolioHead.value?.takeIf { p -> p.holdings.any { it.isNative } } ?: runCatching { api.portfolio(addr) }.getOrNull()
             _buy.update { it.copy(solBalance = bal?.holdings?.firstOrNull { h -> h.isNative }?.balance) }
         }
     }
@@ -331,5 +379,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     companion object {
         const val SOL_MINT = "So11111111111111111111111111111111111111112"
+        private const val RWA_PAGE = 30
+        private const val PORTFOLIO_PAGE = 25
+        private const val PREFETCH = 12 // rows still ahead of the viewport when the next page is requested
+        private const val STALE_AFTER_MS = 60_000L
+        private const val SEARCH_DEBOUNCE_MS = 350L
+        private const val HOLDERS_LIMIT = 40 // the most Coingecko's top_holders returns on this plan; the verdict card shows 3, the holders screen all
     }
 }

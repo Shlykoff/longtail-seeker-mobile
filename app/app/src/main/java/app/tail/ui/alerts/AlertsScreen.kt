@@ -22,7 +22,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.tail.AlertsUi
 import app.tail.Load
 import app.tail.data.AlertItem
 import app.tail.data.AlertKind
@@ -31,7 +30,8 @@ import app.tail.ui.components.Attribution
 import app.tail.ui.components.ButtonSize
 import app.tail.ui.components.CardList
 import app.tail.ui.components.ErrorBox
-import app.tail.ui.components.LoadingBox
+import app.tail.ui.components.AlertRowSkeleton
+import app.tail.ui.components.TailDivider
 import app.tail.ui.components.SectionTitle
 import app.tail.ui.components.TailButton
 import app.tail.ui.components.TailCard
@@ -66,7 +66,7 @@ fun ago(ms: Long, now: Long = System.currentTimeMillis()): String {
 
 /** Screen 08. */
 @Composable
-fun AlertsScreen(wallet: String?, state: AlertsUi, onNew: () -> Unit, onDelete: (String) -> Unit, onRetry: () -> Unit, onOpenToken: (String) -> Unit) {
+fun AlertsScreen(wallet: String?, state: Load<List<AlertItem>>, onNew: () -> Unit, onDelete: (String) -> Unit, onRetry: () -> Unit, onOpenToken: (String) -> Unit) {
     var filter by remember { mutableStateOf(Filter.ALL) }
     val c = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())) {
@@ -75,7 +75,7 @@ fun AlertsScreen(wallet: String?, state: AlertsUi, onNew: () -> Unit, onDelete: 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Filter.entries.forEach { f -> TailChip(f.label, filter == f, { filter = f }) }
             }
-            when (val a = state.alerts) {
+            when (val a = state) {
                 is Load.Err -> ErrorBox(a.message, onRetry, inset = 0.dp)
                 is Load.Ok -> {
                     val all = a.value.filter {
@@ -92,10 +92,9 @@ fun AlertsScreen(wallet: String?, state: AlertsUi, onNew: () -> Unit, onDelete: 
                         Text("No alerts yet. Scan a token and tap Set price alert, or create one here.", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                     }
                     if (active.isNotEmpty()) CardList(active) { al ->
-                        val now = state.nowPrices[al.token]
                         val nowText = when (al.kind) {
-                            AlertKind.PRICE_ABOVE, AlertKind.PRICE_BELOW -> now?.priceUsd?.let { "Now ${usd(it)}" }
-                            AlertKind.LIQUIDITY_BELOW -> now?.reserveUsd?.let { "Now ${usdCompact(it)}" }
+                            AlertKind.PRICE_ABOVE, AlertKind.PRICE_BELOW -> al.nowPriceUsd?.let { "Now ${usd(it)}" }
+                            AlertKind.LIQUIDITY_BELOW -> al.nowLiquidityUsd?.let { "Now ${usdCompact(it)}" }
                             AlertKind.TOP10_ABOVE -> null
                         }
                         AlertRow(alertTitle(al), listOfNotNull(nowText, "push only").joinToString(" · "), checked = true, onCheckedChange = { if (!it) onDelete(al.id) })
@@ -115,7 +114,7 @@ fun AlertsScreen(wallet: String?, state: AlertsUi, onNew: () -> Unit, onDelete: 
                         }
                     }
                 }
-                else -> LoadingBox()
+                else -> TailCard(Modifier.fillMaxWidth()) { repeat(3) { i -> AlertRowSkeleton(); if (i < 2) TailDivider() } }
             }
             TailButton("New alert", onNew, size = ButtonSize.M, icon = TailIcons.Plus)
         }

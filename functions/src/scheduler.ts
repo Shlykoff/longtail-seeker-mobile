@@ -27,7 +27,7 @@ export async function runAlertCheck(now = Date.now()): Promise<{ checked: number
   const holderTokens = [...new Set(toCheck.filter((a) => needsHolderData(a.kind)).map((a) => a.token))];
 
   let prices: Record<string, PriceRow> = {};
-  if (marketTokens.length > 0) prices = await fetchPrices(marketTokens, 20_000).catch(() => ({}) as Record<string, PriceRow>);
+  if (marketTokens.length > 0) prices = await fetchPrices(marketTokens, 20_000, 0).catch(() => ({}) as Record<string, PriceRow>);
   const infos = new Map<string, number | null>();
   await mapLimit(holderTokens, 4, async (t) => {
     infos.set(t, await fetchInfo(t, 5 * 60_000).then((i) => i.top10Pct).catch(() => null));

@@ -1,5 +1,7 @@
-import { cg } from "./coingecko";
+import { cg, cgMeta } from "./coingecko";
 import { HttpError } from "./errors";
+import { decodeCursor, nextCursor, upstreamPages } from "./paging";
+import { search } from "./search";
 import { num } from "./util";
 import { ATTRIBUTION, biggestPool, fetchPools, NETWORK } from "./tokens";
 import type { CgRwaChart, CgRwaDetail, CgRwaMarket, CgRwaMarketsResponse } from "./cg-types";
@@ -45,18 +47,63 @@ function toRow(m: CgRwaMarket) {
     volume24hUsd: num(t.total_volume),
     high24hUsd: num(t.high_24h),
     low24hUsd: num(t.low_24h),
-    sparkline7d: t.sparkline_in_7d?.price ?? [],
   };
 }
 
-// Screen 13.
-export async function listRwa(assetType: string | undefined) {
-  const r = await cg<CgRwaMarketsResponse>(
-    "/rwas/markets",
-    { sparkline: true, price_change_percentage: "24h,7d", per_page: 100, order: "market_cap_desc", asset_type: assetType },
-    60_000,
-  );
-  return { items: items(r).map(toRow), attribution: ATTRIBUTION, fetchedAt: new Date().toISOString() };
+type RwaRow = ReturnType<typeof toRow>;
+
+const MARKETS = { price_change_percentage: "24h,7d", order: "market_cap_desc" };
+const BROWSE_PAGE = 100; // upstream page size; every client page is cut from these, so scrolling hits the cache
+const INDEX_PAGE = 250; // the search index reads the whole list in the biggest pages Coingecko allows
+const INDEX_MAX_PAGES = 10;
+const INDEX_TTL_MS = 120_000;
+
+// Every RWA that has a tokenized market (the same rows the browse list shows), best market cap first.
+// ~1100 rows in 5 calls; cached, so a search costs nothing after the first one.
+async function searchIndex(): Promise<RwaRow[]> {
+  const page = (p: number) => cgMeta<CgRwaMarketsResponse>("/rwas/markets", { ...MARKETS, per_page: INDEX_PAGE, page: p }, INDEX_TTL_MS);
+  const first = await page(1);
+  const last =
+    first.total !== null ? Math.min(INDEX_MAX_PAGES, Math.ceil(first.total / INDEX_PAGE)) : items(first.data).length >= INDEX_PAGE ? INDEX_MAX_PAGES : 1;
+  const rest = await Promise.all(Array.from({ length: Math.max(0, last - 1) }, (_, i) => page(i + 2)));
+  const byId = new Map<string, RwaRow>();
+  for (const r of [first, ...rest]) {
+    for (const m of items(r.data)) {
+      const row = toRow(m);
+      if (row.id !== "" && !byId.has(row.id)) byId.set(row.id, row);
+    }
+  }
+  return [...byId.values()];
+}
+
+// Screen 13. Browse = market-cap order, cut from cached upstream pages. Search = ranked matches over the index.
+// Both give the same shape: a page of rows, the number of rows behind it (null if unknown) and the cursor for the next page.
+export async function listRwa(o: { type: string | undefined; q: string; limit: number; cursor: string | null }) {
+  const scope = `${o.type ?? ""}|${o.q}`;
+  const { offset } = decodeCursor(o.cursor, "rwa", scope);
+
+  let rows: RwaRow[];
+  let total: number | null;
+  if (o.q !== "") {
+    const hits = search((await searchIndex()).filter((r) => !o.type || r.assetType === o.type), o.q);
+    rows = hits.slice(offset, offset + o.limit);
+    total = hits.length;
+  } else {
+    const { pages, skip } = upstreamPages(offset, o.limit, BROWSE_PAGE);
+    const got = await Promise.all(
+      pages.map((p) => cgMeta<CgRwaMarketsResponse>("/rwas/markets", { ...MARKETS, per_page: BROWSE_PAGE, page: p, asset_type: o.type }, 60_000)),
+    );
+    rows = got.flatMap((g) => items(g.data)).slice(skip, skip + o.limit).map(toRow);
+    total = got[0]?.total ?? null;
+  }
+
+  return {
+    items: rows,
+    total,
+    nextCursor: nextCursor("rwa", scope, offset, rows.length, o.limit, total),
+    attribution: ATTRIBUTION,
+    fetchedAt: new Date().toISOString(),
+  };
 }
 
 function downsample(points: [number, number][]): { t: number; price: number }[] {
@@ -72,7 +119,7 @@ function downsample(points: [number, number][]): { t: number; price: number }[] 
 export async function rwaDetail(id: string, days: string) {
   const [meta, markets, chart] = await Promise.all([
     cg<CgRwaDetail>(`/rwas/${id}`, { tokens: true }, 120_000), // tokens are omitted unless asked for
-    cg<CgRwaMarketsResponse>("/rwas/markets", { ids: id, sparkline: true, price_change_percentage: "24h,7d" }, 60_000),
+    cg<CgRwaMarketsResponse>("/rwas/markets", { ids: id, price_change_percentage: "24h,7d" }, 60_000),
     cg<CgRwaChart>(`/rwas/${id}/market_chart`, { days }, 300_000).catch(() => null),
   ]);
   const market = items(markets).find((m) => m.id === id) ?? items(markets)[0];

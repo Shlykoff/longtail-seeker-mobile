@@ -69,6 +69,25 @@ fun TokenRow(
     }
 }
 
+/** [TokenRow] while its data loads: same height and layout, so the list does not jump when the real rows arrive. */
+@Composable
+fun TokenRowSkeleton(modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Skeleton(Modifier.size(AvatarSize.M.dp), CircleShape)
+        Column(Modifier.weight(1f).height(44.dp), verticalArrangement = Arrangement.SpaceEvenly) {
+            Skeleton(Modifier.fillMaxWidth(0.55f).height(16.dp))
+            Skeleton(Modifier.fillMaxWidth(0.35f).height(12.dp))
+        }
+        Column(Modifier.height(44.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.SpaceEvenly) {
+            Skeleton(Modifier.width(72.dp).height(16.dp))
+            Skeleton(Modifier.width(48.dp).height(12.dp))
+        }
+    }
+}
+
 // ---- CheckRow ----
 
 /** Figma "CheckRow": Status Pass / Warn / Fail / Unknown, with the check's value on the right. */
@@ -147,6 +166,22 @@ fun HolderRow(rank: Int, address: String, percentage: Double?, modifier: Modifie
     }
 }
 
+/** [HolderRow] while its data loads. */
+@Composable
+fun HolderRowSkeleton(modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Skeleton(Modifier.width(16.dp).height(16.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Skeleton(Modifier.width(120.dp).height(16.dp))
+            Skeleton(Modifier.fillMaxWidth().height(4.dp), CircleShape)
+        }
+        Skeleton(Modifier.width(48.dp).height(16.dp))
+    }
+}
+
 // ---- AlertRow ----
 
 /** Figma "AlertRow": a bell, what it watches, and a switch. Switching it off removes the alert. */
@@ -165,6 +200,34 @@ fun AlertRow(title: String, subtitle: String, checked: Boolean, onCheckedChange:
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 2)
         }
         TailSwitch(checked, onCheckedChange)
+    }
+}
+
+/** [AlertRow] while the list loads. */
+@Composable
+fun AlertRowSkeleton(modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Skeleton(Modifier.size(40.dp), CircleShape)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Skeleton(Modifier.fillMaxWidth(0.6f).height(16.dp))
+            Skeleton(Modifier.fillMaxWidth(0.4f).height(12.dp))
+        }
+        Skeleton(Modifier.size(52.dp, 32.dp), CircleShape)
+    }
+}
+
+/** Figma "StatTile" while its number loads. */
+@Composable
+fun StatTileSkeleton(modifier: Modifier = Modifier) {
+    TailCard(modifier) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Skeleton(Modifier.width(72.dp).height(14.dp))
+            Skeleton(Modifier.width(96.dp).height(24.dp))
+            Skeleton(Modifier.width(64.dp).height(12.dp))
+        }
     }
 }
 

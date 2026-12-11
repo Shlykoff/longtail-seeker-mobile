@@ -43,7 +43,8 @@ import app.tail.ui.components.CardList
 import app.tail.ui.components.CheckRow
 import app.tail.ui.components.ErrorBox
 import app.tail.ui.components.HolderRow
-import app.tail.ui.components.LoadingBox
+import app.tail.ui.components.HolderRowSkeleton
+import app.tail.ui.components.TailDivider
 import app.tail.ui.components.PriceChange
 import app.tail.ui.components.ScoreGauge
 import app.tail.ui.components.SectionTitle
@@ -186,7 +187,7 @@ private fun VerdictContent(t: TokenAnalysis, holders: Load<HoldersResponse>, onV
         SectionTitle("Top holders", action = "View all", onAction = onViewHolders)
         val rows = (holders as? Load.Ok)?.value?.holders?.take(3).orEmpty()
         when {
-            holders is Load.Loading || holders is Load.Idle -> TailCard(Modifier.fillMaxWidth()) { LoadingBox() }
+            holders is Load.Loading || holders is Load.Idle -> TailCard(Modifier.fillMaxWidth()) { repeat(3) { i -> HolderRowSkeleton(); if (i < 2) TailDivider() } }
             rows.isEmpty() -> TailCard(Modifier.fillMaxWidth()) {
                 Text(
                     t.holders.top10Pct?.let { "The top 10 wallets hold ${pct(it, signed = false)} of the supply." } ?: "Wallet list is not available for this token.",

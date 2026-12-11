@@ -33,7 +33,9 @@ import app.tail.ui.components.AvatarSize
 import app.tail.ui.components.CardList
 import app.tail.ui.components.ErrorBox
 import app.tail.ui.components.HolderRow
-import app.tail.ui.components.LoadingBox
+import app.tail.ui.components.HolderRowSkeleton
+import app.tail.ui.components.StatTileSkeleton
+import app.tail.ui.components.TailDivider
 import app.tail.ui.components.SectionTitle
 import app.tail.ui.components.StatTile
 import app.tail.ui.components.TailCard
@@ -78,7 +80,10 @@ fun HoldersScreen(analysis: TokenAnalysis?, state: Load<HoldersResponse>, onBack
                     Attribution()
                 }
             }
-            else -> LoadingBox()
+            else -> Column(Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { repeat(2) { StatTileSkeleton(Modifier.weight(1f)) } }
+                TailCard(Modifier.fillMaxWidth()) { repeat(8) { i -> HolderRowSkeleton(); if (i < 7) TailDivider() } }
+            }
         }
     }
 }

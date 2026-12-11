@@ -46,18 +46,24 @@ data class RiskBrief(val level: Level, val score: Int, val headline: String)
 
 data class Holding(
     val address: String, val symbol: String, val name: String, val isNative: Boolean,
-    val balance: Double?, val priceUsd: Double?, val valueUsd: Double?, val risk: RiskBrief?,
+    val balance: Double?, val priceUsd: Double?, val valueUsd: Double?, val change24hPct: Double?, val risk: RiskBrief?,
 )
+
+/** Identity of a row in the paged list. A holding always has an address; the fallback only keeps a malformed row from sharing a key. */
+val Holding.key: String get() = address.ifBlank { "symbol:$symbol" }
 
 data class Pnl(val realizedUsd: Double?, val unrealizedUsd: Double?)
 
-data class Portfolio(val totalValueUsd: Double?, val holdings: List<Holding>, val redFlagCount: Int, val pnl: Pnl?)
+/** One page of holdings. The total value, PnL and [total] describe the whole wallet; [redFlagCount] only this page's checked rows. */
+data class Portfolio(
+    val totalValueUsd: Double?, val holdings: List<Holding>, val redFlagCount: Int, val pnl: Pnl?,
+    val total: Int?, val next: String?,
+)
 
 data class RwaRow(
     val id: String, val symbol: String, val name: String, val assetType: String?, val imageUrl: String?,
     val priceUsd: Double?, val change24hPct: Double?, val change7dPct: Double?,
     val marketCapUsd: Double?, val volume24hUsd: Double?, val high24hUsd: Double?, val low24hUsd: Double?,
-    val sparkline7d: List<Double>,
 )
 
 data class ChartPoint(val t: Long, val price: Double)
@@ -77,6 +83,8 @@ enum class AlertKind(val wire: String) {
 data class AlertItem(
     val id: String, val token: String, val symbol: String, val name: String, val kind: AlertKind,
     val threshold: Double, val createdAt: Long, val firedAt: Long?, val firedValue: Double?,
+    /** Live price and liquidity of the token for an active alert (null once it fired, or when unavailable). */
+    val nowPriceUsd: Double?, val nowLiquidityUsd: Double?,
 )
 
 data class SwapOrder(val transactionBase64: String?, val requestId: String?, val outAmount: Long?, val inAmount: Long?)
@@ -143,12 +151,14 @@ fun parsePortfolio(j: JSONObject) = Portfolio(
         val r = it.obj("risk")
         Holding(
             it.optString("address"), it.optString("symbol"), it.optString("name"), it.optBoolean("isNative"),
-            it.num("balance"), it.num("priceUsd"), it.num("valueUsd"),
+            it.num("balance"), it.num("priceUsd"), it.num("valueUsd"), it.num("change24hPct"),
             r?.let { x -> RiskBrief(Level.parse(x.optString("level")), x.optInt("score"), x.optString("headline")) },
         )
     },
     redFlagCount = j.optInt("redFlagCount"),
     pnl = j.obj("pnl")?.let { Pnl(it.num("realizedUsd"), it.num("unrealizedUsd")) },
+    total = j.num("total")?.toInt(),
+    next = j.strOrNull("nextCursor"),
 )
 
 fun parseRwaRow(it: JSONObject) = RwaRow(
@@ -157,10 +167,9 @@ fun parseRwaRow(it: JSONObject) = RwaRow(
     priceUsd = it.num("priceUsd"), change24hPct = it.num("change24hPct"), change7dPct = it.num("change7dPct"),
     marketCapUsd = it.num("marketCapUsd"), volume24hUsd = it.num("volume24hUsd"),
     high24hUsd = it.num("high24hUsd"), low24hUsd = it.num("low24hUsd"),
-    sparkline7d = it.optJSONArray("sparkline7d")?.let { a -> (0 until a.length()).mapNotNull { i -> a.optDouble(i).takeIf { v -> !v.isNaN() } } } ?: emptyList(),
 )
 
-fun parseRwaList(j: JSONObject) = j.optJSONArray("items").objects().map(::parseRwaRow)
+fun parseRwaPage(j: JSONObject) = CursorPage(j.optJSONArray("items").objects().map(::parseRwaRow), j.num("total")?.toInt(), j.strOrNull("nextCursor"))
 
 fun parseRwaDetail(j: JSONObject): RwaDetail {
     val chart = j.obj("chart")
@@ -180,6 +189,7 @@ fun parseAlert(it: JSONObject) = AlertItem(
     kind = AlertKind.parse(it.optString("kind")), threshold = it.optDouble("threshold"),
     createdAt = it.optLong("createdAt"), firedAt = if (it.isNull("firedAt")) null else it.optLong("firedAt"),
     firedValue = it.num("firedValue"),
+    nowPriceUsd = it.obj("now")?.num("priceUsd"), nowLiquidityUsd = it.obj("now")?.num("liquidityUsd"),
 )
 
 fun parseSwapOrder(j: JSONObject): SwapOrder {

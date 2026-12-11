@@ -4,7 +4,6 @@ import android.content.Context
 import app.tail.data.Api
 import app.tail.data.Level
 import app.tail.data.Portfolio
-import app.tail.data.PriceRow
 import app.tail.data.Store
 import app.tail.ui.portfolio.dayChange
 
@@ -62,19 +61,15 @@ class WidgetStore(context: Context) {
 }
 
 object WidgetData {
-    fun snapshotOf(p: Portfolio, prices: Map<String, PriceRow>, now: Long = System.currentTimeMillis()): PortfolioSnapshot? {
+    fun snapshotOf(p: Portfolio, now: Long = System.currentTimeMillis()): PortfolioSnapshot? {
         val total = p.totalValueUsd ?: return null
         val levels = p.holdings.mapNotNull { it.risk?.level }
         val worst = when { Level.HIGH_RISK in levels -> Level.HIGH_RISK; Level.CAUTION in levels -> Level.CAUTION; else -> null }
-        return PortfolioSnapshot(total, dayChange(p, prices)?.second, p.redFlagCount, worst, now)
+        return PortfolioSnapshot(total, dayChange(p)?.second, p.redFlagCount, worst, now)
     }
 
-    /** Same two calls as the Portfolio tab. Null on any failure: the widget then keeps the last snapshot. */
+    /** One call, the same as the first page of the Portfolio tab. Null on any failure: the widget then keeps the last snapshot. */
     suspend fun fetch(context: Context, wallet: String): PortfolioSnapshot? = runCatching {
-        val api = Api(Store(context).installId)
-        val p = api.portfolio(wallet)
-        val addrs = p.holdings.map { it.address }.filter { it.isNotBlank() }.distinct().take(30)
-        val prices = if (addrs.isEmpty()) emptyMap() else runCatching { api.prices(addrs) }.getOrDefault(emptyMap())
-        snapshotOf(p, prices)
+        snapshotOf(Api(Store(context).installId).portfolio(wallet))
     }.getOrNull()
 }

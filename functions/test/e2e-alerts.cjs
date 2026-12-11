@@ -37,6 +37,27 @@ const step = (n) => console.log("ok -", n);
 
   r = await call("GET", "/v1/alerts", A); assert.equal(r.body.alerts.length, 3);
   r = await call("GET", "/v1/alerts", B); assert.equal(r.body.alerts.length, 0); step("alerts are isolated per install");
+  r = await call("GET", "/v1/alerts", A);
+  assert.ok(r.body.alerts.every((a) => a.now === null || typeof a.now.priceUsd === "number"));
+  assert.ok(r.body.alerts.some((a) => a.now && a.now.priceUsd > 0), "active alerts carry the live price"); step("GET /alerts includes the live price (one request for the tab)");
+  r = await call("GET", "/v1/warmup", null); assert.equal(r.status, 200); step("warmup route needs no install id");
+
+  // Paging contract (live Coingecko): walking the cursors yields every row exactly once, and bad input is a clean 400.
+  const walk = async (path, key, limit) => {
+    const seen = []; let cursor = null, total = null;
+    do {
+      const x = await call("GET", `${path}${path.includes("?") ? "&" : "?"}limit=${limit}${cursor ? "&cursor=" + encodeURIComponent(cursor) : ""}`, null);
+      assert.equal(x.status, 200, JSON.stringify(x.body));
+      seen.push(...x.body[key].map((row) => row.id ?? row.address)); total = x.body.total; cursor = x.body.nextCursor;
+    } while (cursor);
+    assert.equal(new Set(seen).size, seen.length, "no row twice"); assert.equal(seen.length, total, "walk length equals total");
+    return seen.length;
+  };
+  assert.ok((await walk("/v1/rwa?type=etf", "items", 40)) > 100); step("RWA cursor walk covers the whole filtered list once");
+  r = await call("GET", "/v1/rwa?q=tsla&limit=5", null); assert.ok(r.body.items.length > 0 && r.body.items[0].symbol.toLowerCase().startsWith("tsla")); step("RWA search ranks the ticker first");
+  assert.equal((await call("GET", "/v1/rwa?cursor=garbage", null)).body.error.code, "bad_cursor");
+  assert.equal((await call("GET", "/v1/rwa?limit=0", null)).body.error.code, "bad_limit");
+  assert.equal((await walk("/v1/portfolio/GThUX1Atko4tqhN2NaiTazWSeFWMuiUvfFnyJyUghFMJ", "holdings", 10)) > 0, true); step("portfolio cursor walk, bad cursor/limit rejected");
 
   // Scheduler: clear the fake FCM token so the push step has nothing to send (no network to FCM from here).
   await db().doc(`installs/${A}`).update({ fcmToken: FieldValue.delete() });

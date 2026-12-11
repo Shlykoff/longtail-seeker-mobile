@@ -2,10 +2,13 @@ import { logger } from "firebase-functions/v2";
 import { createAlert, assertAlertId, deleteAlert, listAlerts, registerDevice, StoredAlert } from "./alerts";
 import { isAlertKind, ALERT_KINDS } from "./alerts-eval";
 import { HttpError } from "./errors";
+import { PagingError, parseLimit } from "./paging";
 import { getPortfolio } from "./portfolio";
 import { assertRwaId, listRwa, parseAssetType, parseDays, rwaDetail } from "./rwa";
-import { analyzeToken, assertAddress, ATTRIBUTION, fetchInfo, fetchPrices, topHolders } from "./tokens";
+import { analyzeToken, assertAddress, ATTRIBUTION, fetchInfo, fetchPrices, PriceRow, topHolders } from "./tokens";
+import { db } from "./db";
 import { swapExecute, swapOrder } from "./swap";
+import { normalizeQuery } from "./search";
 import { RateLimiter } from "./util";
 
 export interface Req {
@@ -49,7 +52,8 @@ function bodyObject(req: Req): Record<string, unknown> {
   return req.body as Record<string, unknown>;
 }
 
-function alertDto(a: StoredAlert) {
+// `now` is the live price and liquidity of an active alert's token, so the app needs one request for the Alerts tab, not two.
+function alertDto(a: StoredAlert, now?: PriceRow) {
   return {
     id: a.id,
     token: a.token,
@@ -60,6 +64,7 @@ function alertDto(a: StoredAlert) {
     createdAt: a.createdAt,
     firedAt: a.firedAt,
     firedValue: a.firedValue,
+    now: a.firedAt === null && now ? { priceUsd: now.priceUsd, liquidityUsd: now.reserveUsd } : null,
   };
 }
 
@@ -69,11 +74,23 @@ function checkThreshold(kind: string, v: unknown): number {
   return v;
 }
 
+// Called by the scheduler every minute so an instance is always alive with its Firestore channel open.
+// Touches Firestore at most once per 30 s, so an anonymous caller cannot turn this route into read load.
+let lastWarmAt = 0;
+async function warmup() {
+  const now = Date.now();
+  if (now - lastWarmAt > 30_000) {
+    lastWarmAt = now;
+    await db().doc("alerts/index").get().catch(() => undefined);
+  }
+  return { ok: true, time: now };
+}
+
 export async function handleRequest(req: Req): Promise<Res> {
   try {
     return await dispatch(req);
   } catch (e) {
-    if (e instanceof HttpError) return { status: e.status, body: { error: { code: e.code, message: e.message } } };
+    if (e instanceof HttpError || e instanceof PagingError) return { status: e.status, body: { error: { code: e.code, message: e.message } } };
     logger.error("unhandled error", { message: e instanceof Error ? e.message : String(e) });
     return { status: 500, body: { error: { code: "internal", message: "Something went wrong." } } };
   }
@@ -87,6 +104,7 @@ async function dispatch(req: Req): Promise<Res> {
   const method = req.method.toUpperCase();
 
   if (method === "GET" && a === "health" && !b) return ok({ ok: true, time: Date.now() });
+  if (method === "GET" && a === "warmup" && !b) return ok(await warmup());
 
   const id = installId(req);
   if (!perIp.allow("ip:" + req.ip) || (id && !perInstall.allow(id))) {
@@ -108,14 +126,26 @@ async function dispatch(req: Req): Promise<Res> {
       return ok({ prices: await fetchPrices(list.map(assertAddress)), attribution: ATTRIBUTION });
     }
 
-    if (a === "portfolio" && b && !c) return ok(await getPortfolio(assertAddress(b)));
+    if (a === "portfolio" && b && !c) {
+      const limit = parseLimit(url.searchParams.get("limit"), 50, 50);
+      return ok(await getPortfolio(assertAddress(b), { limit, cursor: url.searchParams.get("cursor") }));
+    }
 
-    if (a === "rwa" && !b) return ok(await listRwa(parseAssetType(url.searchParams.get("type"))));
+    if (a === "rwa" && !b) {
+      const type = parseAssetType(url.searchParams.get("type"));
+      const limit = parseLimit(url.searchParams.get("limit"), 100, 100);
+      return ok(await listRwa({ type, q: normalizeQuery(url.searchParams.get("q")), limit, cursor: url.searchParams.get("cursor") }));
+    }
     if (a === "rwa" && b && !c) return ok(await rwaDetail(assertRwaId(b), parseDays(url.searchParams.get("days"))));
 
     if (a === "swap" && b === "order" && !c) return ok(await swapOrder(url.searchParams));
 
-    if (a === "alerts" && !b) return ok({ alerts: (await listAlerts(requireInstall(req))).map(alertDto) });
+    if (a === "alerts" && !b) {
+      const list = await listAlerts(requireInstall(req));
+      const active = [...new Set(list.filter((x) => x.firedAt === null).map((x) => x.token))].slice(0, 30);
+      const prices = active.length === 0 ? {} : await fetchPrices(active).catch(() => ({}) as Record<string, PriceRow>);
+      return ok({ alerts: list.map((x) => alertDto(x, prices[x.token])), attribution: ATTRIBUTION });
+    }
   }
 
   if (a === "device" && !b && method === "PUT") {

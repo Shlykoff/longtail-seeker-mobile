@@ -68,6 +68,7 @@ export interface CgBalancesResponse {
   data?: {
     attributes?: {
       total_value_usd?: string;
+      total_holdings?: number; // rows behind the filters (value_usd_min etc.), across all pages
       balances?: {
         address?: string;
         token_type?: string;

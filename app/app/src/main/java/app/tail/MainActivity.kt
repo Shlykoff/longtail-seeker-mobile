@@ -23,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.paging.compose.collectAsLazyPagingItems
 import app.tail.data.Level
 import app.tail.ui.alerts.AlertTarget
 import app.tail.ui.alerts.AlertsScreen
@@ -105,10 +106,7 @@ fun TailApp(vm: MainViewModel, activity: ComponentActivity, sender: ActivityResu
     val analysis by vm.analysis.collectAsStateWithLifecycle()
     val holders by vm.holders.collectAsStateWithLifecycle()
     val recents by vm.recents.collectAsStateWithLifecycle()
-    val portfolio by vm.portfolio.collectAsStateWithLifecycle()
-    val portfolioPrices by vm.portfolioPrices.collectAsStateWithLifecycle()
-    val alerts by vm.alertsUi.collectAsStateWithLifecycle()
-    val rwaList by vm.rwaList.collectAsStateWithLifecycle()
+    val alerts by vm.alerts.collectAsStateWithLifecycle()
     val rwaDetail by vm.rwaDetail.collectAsStateWithLifecycle()
     val snack by vm.snack.collectAsStateWithLifecycle()
 
@@ -137,13 +135,28 @@ fun TailApp(vm: MainViewModel, activity: ComponentActivity, sender: ActivityResu
                 null -> when (tab) {
                     Tab.SCAN -> ScanScreen(wallet, recents, null, onAnalyze = vm::analyze, onClearRecents = vm::clearRecents)
                     Tab.ALERTS -> AlertsScreen(wallet, alerts, onNew = { alertTarget = AlertTarget(null) }, onDelete = vm::deleteAlert, onRetry = vm::loadAlerts, onOpenToken = vm::analyze)
-                    Tab.PORTFOLIO -> PortfolioScreen(wallet, portfolio, portfolioPrices, onRetry = vm::loadPortfolio, onOpenToken = vm::analyze)
-                    Tab.RWA -> RwaListScreen(wallet, rwaList.first, rwaList.second, onType = vm::loadRwa, onRetry = { vm.loadRwa(rwaList.first) }, onOpen = { vm.push(Route.RwaDetail(it)); vm.loadRwaDetail(it, 7) })
+                    Tab.PORTFOLIO -> {
+                        val head by vm.portfolioHead.collectAsStateWithLifecycle()
+                        PortfolioScreen(
+                            wallet, head, vm.portfolioPaging.collectAsLazyPagingItems(), vm.portfolioListState,
+                            onOpenToken = vm::analyze, isStale = vm::portfolioStale, onRefreshFailed = { vm.snack.value = "$it Showing the last data." },
+                        )
+                    }
+                    Tab.RWA -> {
+                        val filter by vm.rwaFilter.collectAsStateWithLifecycle()
+                        val text by vm.rwaText.collectAsStateWithLifecycle()
+                        val total by vm.rwaTotal.collectAsStateWithLifecycle()
+                        RwaListScreen(
+                            wallet, filter, text, total, vm.rwaPaging.collectAsLazyPagingItems(), vm.rwaListState,
+                            onType = vm::setRwaType, onText = vm::setRwaSearch,
+                            onOpen = { vm.push(Route.RwaDetail(it)); vm.loadRwaDetail(it, 7) },
+                            isStale = vm::rwaStale, onRefreshFailed = { vm.snack.value = "$it Showing the last data." },
+                        )
+                    }
                 }
                 is Route.Verdict -> {
                     val state = analysis?.takeIf { it.first == route.address }?.second ?: Load.Loading
                     val t = (state as? Load.Ok)?.value
-                    LaunchedEffect(t?.address) { if (t != null) vm.loadHolders(t.address) }
                     VerdictScreen(
                         address = route.address, state = state,
                         holders = holders?.takeIf { it.first == route.address }?.second ?: Load.Idle,

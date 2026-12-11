@@ -7,24 +7,33 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.tail.Load
+import androidx.paging.LoadState
+import androidx.paging.compose.LazyPagingItems
+import app.tail.data.Holding
 import app.tail.data.Level
 import app.tail.data.Portfolio
-import app.tail.data.PriceRow
+import app.tail.data.key
 import app.tail.ui.amount
 import app.tail.ui.components.Attribution
 import app.tail.ui.components.Banner
-import app.tail.ui.components.CardList
 import app.tail.ui.components.ErrorBox
-import app.tail.ui.components.LoadingBox
+import app.tail.ui.components.Skeleton
+import app.tail.ui.components.StatTileSkeleton
+import app.tail.ui.components.TailRefreshBox
+import app.tail.ui.components.TokenRowSkeleton
+import app.tail.ui.components.pagedCard
+import app.tail.ui.components.skeletonCard
 import app.tail.ui.components.PriceChange
 import app.tail.ui.components.SectionTitle
 import app.tail.ui.components.StatTile
@@ -38,12 +47,12 @@ import app.tail.ui.signedUsd
 import app.tail.ui.theme.tail
 import app.tail.ui.usdWhole
 
-/** 24h change of the whole portfolio from per-token 24h percentages: value now minus value a day ago. */
-fun dayChange(p: Portfolio, prices: Map<String, PriceRow>): Pair<Double, Double>? {
+/** 24h change of the portfolio from the loaded rows' own 24h percentages: value now minus value a day ago. A row without a 24h figure counts as unchanged. */
+fun dayChange(p: Portfolio): Pair<Double, Double>? {
     var now = 0.0; var before = 0.0; var any = false
     for (h in p.holdings) {
         val v = h.valueUsd ?: continue
-        val c = prices[h.address]?.change24hPct
+        val c = h.change24hPct
         now += v
         if (c != null && c > -100) { before += v / (1 + c / 100); any = true } else before += v
     }
@@ -51,24 +60,57 @@ fun dayChange(p: Portfolio, prices: Map<String, PriceRow>): Pair<Double, Double>
     return (now - before) to ((now / before - 1) * 100)
 }
 
-/** Screen 11. */
+/**
+ * Screen 11. [head] is the wallet's figures from the first page (total value, PnL, flags); [items] are the holdings, loaded while the user scrolls.
+ * The total and PnL come from the whole wallet; the 24h change is worked out from the first page, the biggest positions.
+ */
 @Composable
-fun PortfolioScreen(wallet: String?, state: Load<Portfolio>, prices: Map<String, PriceRow>, onRetry: () -> Unit, onOpenToken: (String) -> Unit) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())) {
-        TopAppBar("Portfolio", trailing = { WalletChip(wallet) })
-        when {
-            wallet == null -> Text("Connect a wallet to see your portfolio.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
-            state is Load.Err -> ErrorBox(state.message, onRetry)
-            state is Load.Ok -> PortfolioContent(state.value, prices, onOpenToken)
-            else -> LoadingBox()
+fun PortfolioScreen(
+    wallet: String?, head: Portfolio?, items: LazyPagingItems<Holding>, listState: LazyListState,
+    onOpenToken: (String) -> Unit, isStale: () -> Boolean, onRefreshFailed: (String) -> Unit,
+) {
+    val c = MaterialTheme.colorScheme
+    val refresh = items.loadState.refresh
+    val hasRows = items.itemCount > 0
+
+    // Coming back to the tab after a while: show what we have, and reload it in the background.
+    LaunchedEffect(hasRows) { if (hasRows && isStale()) items.refresh() }
+    LaunchedEffect(refresh) { if (refresh is LoadState.Error && hasRows) onRefreshFailed(refresh.error.message ?: "Could not refresh.") }
+
+    TailRefreshBox(refreshing = refresh is LoadState.Loading && hasRows, onRefresh = { items.refresh() }) {
+        LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), state = listState) {
+            item(key = "bar") { TopAppBar("Portfolio", trailing = { WalletChip(wallet) }) }
+            when {
+                wallet == null -> item(key = "connect") { Text("Connect a wallet to see your portfolio.", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(20.dp)) }
+                head == null && refresh is LoadState.Error -> item(key = "error") { ErrorBox(refresh.error.message ?: "Could not load the portfolio.", { items.retry() }) }
+                head == null -> {
+                    item(key = "summary-skeleton") { SummarySkeleton() }
+                    skeletonCard(5) { TokenRowSkeleton() }
+                }
+                else -> {
+                    item(key = "summary") { Summary(head, onOpenToken) }
+                    when {
+                        refresh is LoadState.Error && !hasRows -> item(key = "error") { ErrorBox(refresh.error.message ?: "Could not load holdings.", { items.retry() }) }
+                        hasRows -> pagedCard(items, key = { it.key }, skeleton = { TokenRowSkeleton() }) { h ->
+                            TokenRow(
+                                name = h.name, subtitle = "${amount(h.balance)} ${h.symbol}", imageUrl = null,
+                                price = usdWhole(h.valueUsd), change = h.change24hPct, risk = h.risk?.level,
+                                onClick = if (!h.isNative && h.address.isNotBlank()) ({ onOpenToken(h.address) }) else null,
+                            )
+                        }
+                        refresh is LoadState.Loading -> skeletonCard(3) { TokenRowSkeleton() }
+                        else -> item(key = "empty") { Text("No tokens worth more than a cent in this wallet.", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 20.dp, end = 16.dp)) }
+                    }
+                }
+            }
+            item(key = "attribution") { Attribution() }
         }
-        Attribution()
     }
 }
 
 @Composable
-private fun PortfolioContent(p: Portfolio, prices: Map<String, PriceRow>, onOpenToken: (String) -> Unit) {
-    val change = dayChange(p, prices)
+private fun Summary(p: Portfolio, onOpenToken: (String) -> Unit) {
+    val change = dayChange(p)
     val c = MaterialTheme.colorScheme
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TailCard(Modifier.fillMaxWidth()) {
@@ -80,7 +122,7 @@ private fun PortfolioContent(p: Portfolio, prices: Map<String, PriceRow>, onOpen
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val up = (change?.first ?: 0.0) >= 0
-            StatTile("24h change", change?.let { signedUsd(it.first) } ?: "n/a", "${p.holdings.size} tokens", Modifier.weight(1f), if (up) StatTone.Positive else StatTone.Negative)
+            StatTile("24h change", change?.let { signedUsd(it.first) } ?: "n/a", "${p.total ?: p.holdings.size} tokens", Modifier.weight(1f), if (up) StatTone.Positive else StatTone.Negative)
             val un = p.pnl?.unrealizedUsd
             StatTile("Unrealized PnL", un?.let { signedUsd(it) } ?: "n/a", if (un != null) "vs. cost basis" else "Not available for this wallet", Modifier.weight(1f), if ((un ?: 0.0) >= 0) StatTone.Positive else StatTone.Negative)
         }
@@ -97,13 +139,21 @@ private fun PortfolioContent(p: Portfolio, prices: Map<String, PriceRow>, onOpen
         }
 
         SectionTitle("Holdings")
-        if (p.holdings.isEmpty()) Text("No tokens worth more than a cent in this wallet.", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
-        else CardList(p.holdings) { h ->
-            TokenRow(
-                name = h.name, subtitle = "${amount(h.balance)} ${h.symbol}", imageUrl = null,
-                price = usdWhole(h.valueUsd), change = prices[h.address]?.change24hPct, risk = h.risk?.level,
-                onClick = if (!h.isNative && h.address.isNotBlank()) ({ onOpenToken(h.address) }) else null,
-            )
+    }
+}
+
+/** The summary cards while the first page loads: same blocks and sizes, so nothing moves when the numbers arrive. */
+@Composable
+private fun SummarySkeleton() {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TailCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Skeleton(Modifier.width(80.dp).height(14.dp))
+                Skeleton(Modifier.width(200.dp).height(36.dp))
+                Skeleton(Modifier.width(96.dp).height(16.dp))
+            }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { repeat(2) { StatTileSkeleton(Modifier.weight(1f)) } }
+        SectionTitle("Holdings")
     }
 }

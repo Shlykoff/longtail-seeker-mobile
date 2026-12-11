@@ -1,6 +1,7 @@
 import { cg } from "./coingecko";
 import { HttpError } from "./errors";
 import { num, str, chunk } from "./util";
+import { raceTimeout } from "./resilient";
 import { computeVerdict, Verdict } from "./verdict";
 import type { CgInfoResponse, CgPoolsResponse, CgPriceResponse, CgTopHoldersResponse } from "./cg-types";
 
@@ -8,6 +9,7 @@ export const NETWORK = "solana";
 export const ATTRIBUTION = "Data by Coingecko API";
 
 const ESTABLISHED_MIN_LIQUIDITY_USD = 1_000_000;
+const TOP_HOLDERS_BUDGET_MS = 4_000;
 const ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 export function assertAddress(a: string | undefined | null): string {
@@ -117,7 +119,8 @@ export interface PriceRow {
 }
 
 // Cheap batched price + liquidity (<= 30 addresses per upstream call). Used by /prices and the alert checker.
-export async function fetchPrices(addresses: string[], ttlMs = 30_000): Promise<Record<string, PriceRow>> {
+// The alert checker passes staleMs = 0: an alert must never be judged on an old price.
+export async function fetchPrices(addresses: string[], ttlMs = 30_000, staleMs?: number): Promise<Record<string, PriceRow>> {
   const out: Record<string, PriceRow> = {};
   const parts = await Promise.all(
     chunk([...new Set(addresses)], 30).map((part) =>
@@ -125,6 +128,7 @@ export async function fetchPrices(addresses: string[], ttlMs = 30_000): Promise<
         `/onchain/simple/networks/${NETWORK}/token_price/${part.join(",")}`,
         { include_24hr_price_change: true, include_total_reserve_in_usd: true, include_inactive_source: true },
         ttlMs,
+        staleMs,
       ).then((r) => ({ part, a: r.data?.attributes })),
     ),
   );
@@ -246,13 +250,16 @@ export interface HolderRow {
 
 // Screen 06. Wallet list is Analyst+ (beta); without it we fall back to the Basic distribution from /info.
 export async function topHolders(address: string, limit: number) {
+  // The fallback is started right away (it is usually already cached by the /token call), so a slow beta endpoint
+  // costs at most TOP_HOLDERS_BUDGET_MS instead of its whole retry budget. The slow call keeps running and fills the cache.
+  const fallback = fetchInfo(address, 120_000);
+  fallback.catch(() => undefined);
   try {
-    const r = await cg<CgTopHoldersResponse>(
-      `/onchain/networks/${NETWORK}/tokens/${address}/top_holders`,
-      { holders: limit },
-      120_000,
+    const r = await raceTimeout(
+      cg<CgTopHoldersResponse>(`/onchain/networks/${NETWORK}/tokens/${address}/top_holders`, { holders: limit }, 120_000),
+      TOP_HOLDERS_BUDGET_MS,
     );
-    const rows: HolderRow[] = (r.data?.attributes?.holders ?? []).map((h, i) => ({
+    const rows: HolderRow[] = (r?.data?.attributes?.holders ?? []).map((h, i) => ({
       rank: h.rank ?? i + 1,
       address: h.address ?? "",
       label: h.label ?? null,
@@ -267,7 +274,7 @@ export async function topHolders(address: string, limit: number) {
   } catch (e) {
     if (e instanceof HttpError && e.status === 404) throw e;
   }
-  const info = await fetchInfo(address, 120_000);
+  const info = await fallback;
   return {
     source: "distribution" as const,
     holders: [] as HolderRow[],
