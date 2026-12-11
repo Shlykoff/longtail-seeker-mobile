@@ -14,9 +14,11 @@ Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-ta
 - **Scan**: QR code (CameraX + ML Kit, on device) or a pasted address. Verdict with 8 risk checks and a safety score, then the top holders and supply distribution.
 - **Buy**: Jupiter swap quote and order through the backend; the transaction is signed in the wallet.
 - **Alerts**: price, liquidity and top-10 holder thresholds, checked every minute by the backend. When one fires, the phone gets a push notification (Firebase Cloud Messaging); tapping it opens that token's verdict.
-- **Portfolio**: value, 24h change and PnL for the connected wallet.
-- **Home screen widget** (2x2 and 4x2, Jetpack Glance): portfolio value, 24h change, a red-flag badge and a sparkline. It reloads on its own and opens the Portfolio tab.
-- **RWA**: tokenized stocks, ETFs and commodities with price, chart and the Solana tokens that track them.
+- **Portfolio**: value, 24h change and PnL for the connected wallet; positions load page by page while you scroll.
+- **Home screen widget** (Jetpack Glance, from 2x1 up; 2x2 and 4x2 follow the Figma design): portfolio value, 24h change, a red-flag badge and a sparkline. Translucent, so the wallpaper shows. An empty wallet reads "Wallet is empty". It reloads on its own and opens the Portfolio tab.
+- **RWA**: tokenized stocks, ETFs and commodities with price, chart and the Solana tokens that track them. Search by name or ticker, filter by type, endless scroll (about 1,100 assets).
+- Loading: lists page in as you scroll (Paging 3, no "load more" button), skeleton rows instead of spinners, pull to refresh, old rows stay on screen while a refresh runs or fails, a Retry row when a page fails.
+- Portrait only.
 - Dark theme and a component library that mirror the Figma file one to one (Inter and JetBrains Mono).
 
 Not done yet: a one-tap Buy action inside the alert notification, light theme.
@@ -32,7 +34,7 @@ Every screen that shows CoinGecko data says "Data by Coingecko API".
 | Top holders, distribution | `/onchain/networks/solana/tokens/{address}/top_holders` |
 | Portfolio, PnL | `/onchain/wallets/{wallet}/balances` and `/pnl` |
 | Prices, buy estimate, alerts | `/onchain/simple/networks/solana/token_price/{addresses}` (batched) |
-| RWA list and detail | `/rwas/markets`, `/rwas/{id}`, `/rwas/{id}/market_chart` |
+| RWA list, search and detail | `/rwas/markets` (paged; the search index is built from all its pages), `/rwas/{id}`, `/rwas/{id}/market_chart` |
 
 Verdict rules are in [`functions/src/verdict.ts`](functions/src/verdict.ts). Unknown data is never counted as a pass.
 
@@ -46,7 +48,7 @@ Verdict rules are in [`functions/src/verdict.ts`](functions/src/verdict.ts). Unk
 
 ## Stack
 
-- `app/`: Kotlin, Jetpack Compose (Material 3), CameraX, ML Kit, Coil, Seeker Connect, MWA. minSdk 26, arm64 and armeabi-v7a.
+- `app/`: Kotlin, Jetpack Compose (Material 3), Paging 3, CameraX, ML Kit, Coil, Seeker Connect, MWA. minSdk 26, arm64 and armeabi-v7a.
 - `functions/`: Firebase Cloud Functions v2 (TypeScript), Firestore for alerts and devices. API contract: [`functions/API.md`](functions/API.md).
 - Swaps: Jupiter Swap v2, proxied by the backend.
 - Push: Firebase Cloud Messaging. `app/app/google-services.json` is the Firebase client config (it holds no secret); without it the app does not build.
@@ -63,7 +65,8 @@ screens in `ui/<feature>/` only compose components from `ui/components/`, which 
 | `Fields.kt` | `TailTextField` (TextField: default, focused, filled, error) |
 | `Rows.kt` | `TokenRow`, `CheckRow`, `HolderRow`, `AlertRow`, `StatTile` |
 | `Bars.kt` | `TopAppBar` (title and back), `BottomNav` with `NavItem`, `WalletChip` |
-| `Layout.kt` | `TailDivider`, `Attribution`, `SectionTitle`, `TailCard` / `CardList`, `Banner`, `TailSheet`, `Skeleton`, `AddressChip` |
+| `Layout.kt` | `TailDivider`, `Attribution`, `SectionTitle`, `TailCard` / `CardList`, `Banner`, `TailSheet`, `Skeleton`, `AddressChip`, `CardListRow`, `TailRefreshBox` |
+| `Paged.kt` | `skeletonCard`, `pagedCard` (rows of a paged list as one card with footer skeletons), `RetryRow` |
 | `TailIcons.kt` | the 29 Figma icons (24 px grid, 2 px round strokes) |
 
 Colors, type and radii come from the Figma variables (`ui/theme/`). New UI starts as a Figma component, then gets a composable with the same name.
@@ -94,6 +97,7 @@ Backend:
 cd functions
 cp .env.example .env                  # add COINGECKO_API_KEY (and optionally JUPITER_API_KEY)
 npm ci && npm run typecheck && npm test
+npm run build && node --env-file=.env scripts/local-api.cjs   # the API on http://localhost:8787 for phone testing
 ```
 
 ## Deploy
@@ -107,7 +111,7 @@ The Firebase project must be on the Blaze plan with the Cloud Billing API enable
 
 ```
 app/        Android app (package app.tail): data/ (API client, models), ui/ (feature screens, theme/, components/ = Figma library), wallet/, push/ (FCM), widget/ (Glance)
-functions/  backend, tests, API.md
+functions/  backend, tests, scripts/ (local API for phone testing), API.md
 ```
 
 ---
