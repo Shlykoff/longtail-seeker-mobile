@@ -24,6 +24,8 @@ export interface StoredAlert {
   createdAt: number;
   firedAt: number | null;
   firedValue: number | null;
+  /** Swap shortcut: the push carries a "Buy 1 SOL" action. Absent on alerts created before the shortcut existed. */
+  swap?: boolean;
 }
 
 export function assertAlertId(id: string | undefined): string {
@@ -42,7 +44,7 @@ export async function listAlerts(installId: string): Promise<StoredAlert[]> {
 
 export async function createAlert(
   installId: string,
-  input: { token: string; symbol: string; name: string; kind: AlertKind; threshold: number },
+  input: { token: string; symbol: string; name: string; kind: AlertKind; threshold: number; swap: boolean },
 ): Promise<StoredAlert> {
   const ref = db().doc(INDEX_PATH);
   const alert: StoredAlert = {

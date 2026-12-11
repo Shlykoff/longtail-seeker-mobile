@@ -86,8 +86,8 @@ class Api(private val installId: String, private val base: String = BuildConfig.
     suspend fun rwaDetail(id: String, days: Int) = get("/rwa/$id", mapOf("days" to "$days"), ::parseRwaDetail)
 
     suspend fun alerts() = get("/alerts") { j -> j.optJSONArray("alerts").objects().map(::parseAlert) }
-    suspend fun createAlert(token: String, kind: AlertKind, threshold: Double) =
-        parseAlert(call("POST", "/alerts", body = JSONObject().put("token", token).put("kind", kind.wire).put("threshold", threshold)).getJSONObject("alert"))
+    suspend fun createAlert(token: String, kind: AlertKind, threshold: Double, swap: Boolean) =
+        parseAlert(call("POST", "/alerts", body = JSONObject().put("token", token).put("kind", kind.wire).put("threshold", threshold).put("swap", swap)).getJSONObject("alert"))
     suspend fun deleteAlert(id: String) { call("DELETE", "/alerts/$id") }
     suspend fun registerDevice(fcmToken: String) { call("PUT", "/device", body = JSONObject().put("fcmToken", fcmToken)) }
 

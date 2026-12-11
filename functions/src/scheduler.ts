@@ -54,7 +54,8 @@ export async function runAlertCheck(now = Date.now()): Promise<{ checked: number
         installId: alert.installId,
         title: msg.title,
         body: msg.body,
-        data: { type: "alert", alertId: alert.id, token: alert.token, kind: alert.kind, value: String(value) },
+        data: { type: "alert", alertId: alert.id, token: alert.token, symbol: alert.symbol, kind: alert.kind, value: String(value), ...(alert.swap ? { swap: "1" } : {}) },
+        dataOnly: alert.swap === true,
       };
     });
   await sendPushes(pushes).catch((e) => logger.error("send pushes failed", { message: String(e) }));

@@ -80,9 +80,13 @@ class MainActivity : ComponentActivity() {
             return
         }
         val address = intent.takeIf { it.getStringExtra(Push.EXTRA_TYPE) == Push.TYPE_ALERT }?.getStringExtra(Push.EXTRA_TOKEN) ?: return
+        val buy = intent.getBooleanExtra(Push.EXTRA_BUY, false)
+        val symbol = intent.getStringExtra(Push.EXTRA_SYMBOL).orEmpty()
         intent.removeExtra(Push.EXTRA_TYPE)
         intent.removeExtra(Push.EXTRA_TOKEN)
-        vm.openFromPush(address)
+        intent.removeExtra(Push.EXTRA_BUY)
+        intent.removeExtra(Push.EXTRA_SYMBOL)
+        vm.openFromPush(address, buySymbol = if (buy) symbol else null)
     }
 }
 
@@ -189,9 +193,9 @@ fun TailApp(vm: MainViewModel, activity: ComponentActivity, sender: ActivityResu
     alertTarget?.let { target ->
         CreateAlertSheet(
             target, alertError, alertBusy,
-            onCreate = { address, kind, threshold ->
+            onCreate = { address, kind, threshold, swap ->
                 alertBusy = true; alertError = null
-                vm.createAlert(address, kind, threshold) { err -> alertBusy = false; alertError = err; if (err == null) alertTarget = null }
+                vm.createAlert(address, kind, threshold, swap) { err -> alertBusy = false; alertError = err; if (err == null) alertTarget = null }
             },
             onDismiss = { alertTarget = null; alertError = null },
         )

@@ -2,13 +2,9 @@ import { FieldValue } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { logger } from "firebase-functions/v2";
 import { db } from "./db";
+import { buildMessage, type PushItem } from "./push-message";
 
-export interface PushItem {
-  installId: string;
-  title: string;
-  body: string;
-  data: Record<string, string>;
-}
+export type { PushItem };
 
 const DEAD_TOKEN_CODES = new Set(["messaging/registration-token-not-registered", "messaging/invalid-registration-token"]);
 
@@ -28,12 +24,7 @@ export async function sendPushes(items: PushItem[]): Promise<void> {
   if (sendable.length === 0) return;
 
   const res = await getMessaging().sendEach(
-    sendable.map((i) => ({
-      token: tokenOf.get(i.installId)!,
-      notification: { title: i.title, body: i.body },
-      data: i.data,
-      android: { priority: "high" as const, notification: { channelId: "alerts" } },
-    })),
+    sendable.map((i) => buildMessage(i, tokenOf.get(i.installId)!)),
   );
 
   await Promise.all(

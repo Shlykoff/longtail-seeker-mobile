@@ -167,10 +167,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Tapping an alert notification: land on that token's verdict. */
-    fun openFromPush(address: String) {
+    /** Tapping an alert notification: land on that token's verdict. With [buySymbol] (the "Buy 1 SOL" action) the buy sheet opens on top of it. */
+    fun openFromPush(address: String, buySymbol: String? = null) {
         _stack.value = emptyList()
         analyze(address)
+        if (buySymbol != null) openBuy(BuyTarget(address, buySymbol))
     }
 
     // ---- navigation ----
@@ -276,10 +277,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** [done] gets null on success, or the error message. */
-    fun createAlert(token: String, kind: AlertKind, threshold: Double, done: (String?) -> Unit) {
+    fun createAlert(token: String, kind: AlertKind, threshold: Double, swap: Boolean, done: (String?) -> Unit) {
         viewModelScope.launch {
             try {
-                api.createAlert(token, kind, threshold)
+                api.createAlert(token, kind, threshold, swap)
                 snack.value = "Alert created."
                 loadAlerts(); done(null)
             } catch (e: ApiException) {

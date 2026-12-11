@@ -1,6 +1,7 @@
 package app.tail.ui.alerts
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
@@ -11,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -21,6 +23,7 @@ import app.tail.ui.components.TailButton
 import app.tail.ui.components.TailCard
 import app.tail.ui.components.TailChip
 import app.tail.ui.components.TailSheet
+import app.tail.ui.components.TailSwitch
 import app.tail.ui.components.TailTextField
 import app.tail.ui.components.TokenRow
 import app.tail.ui.extractAddress
@@ -37,11 +40,12 @@ private enum class What(val label: String) { PRICE("Price"), LIQUIDITY("Liquidit
 
 /** Screen 09. */
 @Composable
-fun CreateAlertSheet(target: AlertTarget, error: String?, busy: Boolean, onCreate: (address: String, AlertKind, Double) -> Unit, onDismiss: () -> Unit) {
+fun CreateAlertSheet(target: AlertTarget, error: String?, busy: Boolean, onCreate: (address: String, AlertKind, Double, swap: Boolean) -> Unit, onDismiss: () -> Unit) {
     var addressText by remember { mutableStateOf(target.address.orEmpty()) }
     var what by remember { mutableStateOf(What.PRICE) }
     var rises by remember { mutableStateOf(true) }
     var threshold by remember { mutableStateOf("") }
+    var swap by remember { mutableStateOf(true) }
     val c = MaterialTheme.colorScheme
 
     val kind = when (what) {
@@ -79,8 +83,15 @@ fun CreateAlertSheet(target: AlertTarget, error: String?, busy: Boolean, onCreat
             },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Swap shortcut", style = MaterialTheme.typography.titleSmall, color = c.onSurface)
+                Text("Add a one-tap Buy action to the notification", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            }
+            TailSwitch(swap, { swap = it })
+        }
         if (error != null) Text(error, style = MaterialTheme.typography.bodySmall, color = c.error)
-        TailButton(if (busy) "Creating…" else "Create alert", { onCreate(address!!, kind, value!!) }, Modifier.fillMaxWidth(), enabled = valid && !busy)
+        TailButton(if (busy) "Creating…" else "Create alert", { onCreate(address!!, kind, value!!, swap) }, Modifier.fillMaxWidth(), enabled = valid && !busy)
         TailButton("Cancel", onDismiss, Modifier.fillMaxWidth(), style = ButtonStyle.Text, size = ButtonSize.M)
     }
 }

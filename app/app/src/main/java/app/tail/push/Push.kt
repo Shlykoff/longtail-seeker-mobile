@@ -18,6 +18,8 @@ object Push {
     const val CHANNEL = "alerts"
     const val EXTRA_TYPE = "type"
     const val EXTRA_TOKEN = "token"
+    const val EXTRA_SYMBOL = "symbol"
+    const val EXTRA_BUY = "buy"
     const val TYPE_ALERT = "alert"
 
     fun ensureChannel(context: Context) {
@@ -38,13 +40,18 @@ object Push {
     fun show(context: Context, title: String, body: String, data: Map<String, String>) {
         if (!canNotify(context)) return
         ensureChannel(context)
-        val open = Intent(context, MainActivity::class.java).apply {
+        fun launch(buy: Boolean) = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             data[EXTRA_TYPE]?.let { putExtra(EXTRA_TYPE, it) }
             data[EXTRA_TOKEN]?.let { putExtra(EXTRA_TOKEN, it) }
+            data[EXTRA_SYMBOL]?.let { putExtra(EXTRA_SYMBOL, it) }
+            if (buy) putExtra(EXTRA_BUY, true)
         }
         val id = (data["alertId"] ?: title).hashCode()
-        val pending = PendingIntent.getActivity(context, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val pending = PendingIntent.getActivity(context, id, launch(buy = false), flags)
+        // Swap shortcut: a second intent with its own request code, so the two do not overwrite each other.
+        val buy = if (data["swap"] == "1" && data[EXTRA_TOKEN] != null) PendingIntent.getActivity(context, id + 1, launch(buy = true), flags) else null
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_tail)
             .setColor(0xFF1A237E.toInt())
@@ -56,6 +63,7 @@ object Push {
             .setAutoCancel(true)
             .setContentIntent(pending)
             .addAction(0, "Open", pending)
+            .apply { if (buy != null) addAction(0, "Buy 1 SOL", buy) }
             .build()
         context.getSystemService(NotificationManager::class.java).notify(id, notification)
     }

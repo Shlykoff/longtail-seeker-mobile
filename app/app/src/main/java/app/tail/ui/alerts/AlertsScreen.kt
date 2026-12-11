@@ -97,7 +97,7 @@ fun AlertsScreen(wallet: String?, state: Load<List<AlertItem>>, onNew: () -> Uni
                             AlertKind.LIQUIDITY_BELOW -> al.nowLiquidityUsd?.let { "Now ${usdCompact(it)}" }
                             AlertKind.TOP10_ABOVE -> null
                         }
-                        AlertRow(alertTitle(al), listOfNotNull(nowText, "push only").joinToString(" · "), checked = true, onCheckedChange = { if (!it) onDelete(al.id) })
+                        AlertRow(alertTitle(al), listOfNotNull(nowText, if (al.swap) "with swap" else "push only").joinToString(" · "), checked = true, onCheckedChange = { if (!it) onDelete(al.id) })
                     }
                     if (fired.isNotEmpty()) {
                         SectionTitle("Recently triggered")

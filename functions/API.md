@@ -19,7 +19,7 @@ Limits (best effort, per instance): 60 req/min per install, 180 req/min per IP.
 | `POST /swap/execute` `{signedTransaction, requestId}` | 07 Buy | Jupiter `/execute` after the wallet signed (MWA). Result is Jupiter's JSON in `result` |
 | `PUT /device` `{fcmToken}` | 08 Alerts | register / refresh FCM token |
 | `GET /alerts` | 08 Alerts | the install's alerts, newest first. Active ones carry `now: { priceUsd, liquidityUsd }` (null if unavailable), so the tab needs one request |
-| `POST /alerts` `{token, kind, threshold}` | 09 Create alert | `kind`: `price_above`, `price_below`, `liquidity_below`, `top10_above`. Max 10 active per install |
+| `POST /alerts` `{token, kind, threshold, swap?}` | 09 Create alert | `kind`: `price_above`, `price_below`, `liquidity_below`, `top10_above`. `swap` (boolean, default false): the push gets a "Buy 1 SOL" action. Max 10 active per install |
 | `DELETE /alerts/{id}` | 08 Alerts | |
 
 ## Paging
@@ -54,10 +54,11 @@ Score = 100 minus penalties, then severity gates decide the level, and the score
 - `established` (Coingecko-listed, GT-verified, $1M+ liquidity across pools): active mint/freeze is only a `warn`, and top-10 concentration is not penalised.
 
 ## Push
-Alerts fire once. Data payload: `{ type: "alert", alertId, token, kind, value }`. Android channel id: `alerts`.
-The message carries both `notification` (title, body) and `data`. In the background Android shows the notification itself; in the foreground the app builds it
-(`push/Push.kt`). Either way the tap opens the app with the same extras (`type`, `token`) and the app lands on that token's verdict. The app also accepts a data-only message
-with `title` and `body` in `data`, which is what the planned Swap shortcut (an extra Buy action on the notification) needs.
+Alerts fire once. Data payload: `{ type: "alert", alertId, token, symbol, kind, value }`, plus `swap: "1"` for alerts created with the Swap shortcut. Android channel id: `alerts`.
+A plain alert carries both `notification` (title, body) and `data`. In the background Android shows the notification itself; in the foreground the app builds it
+(`push/Push.kt`). Either way the tap opens the app with the same extras (`type`, `token`) and the app lands on that token's verdict.
+A swap alert is data-only (`title` and `body` ride inside `data`, `push-message.ts`): Android would draw a `notification` block itself and the app could not add the action,
+so the app always builds the notification and adds **Buy 1 SOL**, which opens the verdict with the buy sheet set to 1 SOL (the wallet still signs).
 The scheduler (`checkAlerts`, every minute) checks price and liquidity each minute and holder share every 10 minutes.
 
 ## Config

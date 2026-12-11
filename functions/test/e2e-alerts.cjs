@@ -26,17 +26,20 @@ const step = (n) => console.log("ok -", n);
 
   r = await call("POST", "/v1/alerts", A, { token: BONK, kind: "price_above", threshold: 1e-9 }); assert.equal(r.status, 201); const priceAlert = r.body.alert;
   assert.equal(priceAlert.symbol, "Bonk"); assert.equal(priceAlert.firedAt, null); step("price alert created (symbol resolved from Coingecko)");
-  r = await call("POST", "/v1/alerts", A, { token: BONK, kind: "liquidity_below", threshold: 1 }); assert.equal(r.status, 201); const liqAlert = r.body.alert;
+  assert.equal(priceAlert.swap, false);
+  r = await call("POST", "/v1/alerts", A, { token: BONK, kind: "liquidity_below", threshold: 1, swap: true }); assert.equal(r.status, 201); const liqAlert = r.body.alert; assert.equal(liqAlert.swap, true);
   r = await call("POST", "/v1/alerts", A, { token: BONK, kind: "top10_above", threshold: 1 }); assert.equal(r.status, 201); const holderAlert = r.body.alert; step("liquidity + holder alerts created");
 
   r = await call("POST", "/v1/alerts", A, { token: BONK, kind: "nope", threshold: 1 }); assert.equal(r.body.error.code, "bad_kind");
   r = await call("POST", "/v1/alerts", A, { token: BONK, kind: "price_above", threshold: -5 }); assert.equal(r.body.error.code, "bad_threshold");
+  r = await call("POST", "/v1/alerts", A, { token: BONK, kind: "price_above", threshold: 1, swap: "yes" }); assert.equal(r.body.error.code, "bad_swap");
   r = await call("POST", "/v1/alerts", A, { token: BONK, kind: "top10_above", threshold: 150 }); assert.equal(r.body.error.code, "bad_threshold");
   r = await call("POST", "/v1/alerts", A, { token: "abc", kind: "price_above", threshold: 1 }); assert.equal(r.body.error.code, "bad_address");
   r = await call("POST", "/v1/alerts", A, { token: "1".repeat(44), kind: "price_above", threshold: 1 }); assert.equal(r.status, 404); step("validation errors, unknown token is 404 and stores nothing");
 
   r = await call("GET", "/v1/alerts", A); assert.equal(r.body.alerts.length, 3);
   r = await call("GET", "/v1/alerts", B); assert.equal(r.body.alerts.length, 0); step("alerts are isolated per install");
+  r = await call("GET", "/v1/alerts", A); assert.deepEqual(r.body.alerts.filter((a) => a.swap).map((a) => a.id), [liqAlert.id]); step("swap flag is stored and listed");
   r = await call("GET", "/v1/alerts", A);
   assert.ok(r.body.alerts.every((a) => a.now === null || typeof a.now.priceUsd === "number"));
   assert.ok(r.body.alerts.some((a) => a.now && a.now.priceUsd > 0), "active alerts carry the live price"); step("GET /alerts includes the live price (one request for the tab)");

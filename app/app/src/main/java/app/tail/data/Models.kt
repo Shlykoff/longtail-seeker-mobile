@@ -85,6 +85,8 @@ data class AlertItem(
     val threshold: Double, val createdAt: Long, val firedAt: Long?, val firedValue: Double?,
     /** Live price and liquidity of the token for an active alert (null once it fired, or when unavailable). */
     val nowPriceUsd: Double?, val nowLiquidityUsd: Double?,
+    /** Swap shortcut: the push for this alert carries a "Buy 1 SOL" action. */
+    val swap: Boolean = false,
 )
 
 data class SwapOrder(val transactionBase64: String?, val requestId: String?, val outAmount: Long?, val inAmount: Long?)
@@ -190,6 +192,7 @@ fun parseAlert(it: JSONObject) = AlertItem(
     createdAt = it.optLong("createdAt"), firedAt = if (it.isNull("firedAt")) null else it.optLong("firedAt"),
     firedValue = it.num("firedValue"),
     nowPriceUsd = it.obj("now")?.num("priceUsd"), nowLiquidityUsd = it.obj("now")?.num("liquidityUsd"),
+    swap = it.optBoolean("swap"),
 )
 
 fun parseSwapOrder(j: JSONObject): SwapOrder {

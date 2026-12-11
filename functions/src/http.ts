@@ -64,6 +64,7 @@ function alertDto(a: StoredAlert, now?: PriceRow) {
     createdAt: a.createdAt,
     firedAt: a.firedAt,
     firedValue: a.firedValue,
+    swap: a.swap === true,
     now: a.firedAt === null && now ? { priceUsd: now.priceUsd, liquidityUsd: now.reserveUsd } : null,
   };
 }
@@ -165,8 +166,10 @@ async function dispatch(req: Req): Promise<Res> {
     if (!isAlertKind(kind)) throw new HttpError(400, "bad_kind", `kind must be one of ${ALERT_KINDS.join(", ")}.`);
     const token = assertAddress(typeof body.token === "string" ? body.token : undefined);
     const threshold = checkThreshold(kind, body.threshold);
+    if (body.swap !== undefined && typeof body.swap !== "boolean") throw new HttpError(400, "bad_swap", "swap must be true or false.");
+    const swap = body.swap === true;
     const info = await fetchInfo(token); // also proves the token exists before we store anything
-    const alert = await createAlert(installId, { token, symbol: info.symbol, name: info.name, kind, threshold });
+    const alert = await createAlert(installId, { token, symbol: info.symbol, name: info.name, kind, threshold, swap });
     return { status: 201, body: { alert: alertDto(alert) } };
   }
 
