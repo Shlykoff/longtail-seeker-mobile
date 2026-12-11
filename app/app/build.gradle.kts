@@ -23,8 +23,21 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // The release key never lives in the repo: CI writes it from a secret, locally source ~/.tail-release/release.env.
+    // Without TAIL_KEYSTORE the release build stays unsigned, so a plain checkout still builds.
+    val releaseKeystore = System.getenv("TAIL_KEYSTORE")
+    signingConfigs {
+        if (releaseKeystore != null) create("release") {
+            storeFile = file(releaseKeystore)
+            storePassword = System.getenv("TAIL_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("TAIL_KEY_ALIAS")
+            keyPassword = System.getenv("TAIL_KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

@@ -107,6 +107,12 @@ Pushes to `main` that touch `functions/**`, the Firebase config or the workflow 
 It needs the repository secrets `COINGECKO_API_KEY`, `GCP_SA_KEY` (optional `JUPITER_API_KEY`) and the variable `FIREBASE_PROJECT_ID`.
 The Firebase project must be on the Blaze plan with the Cloud Billing API enabled.
 
+## Release APK
+
+Pushing a tag such as `v1.0` runs [`release.yml`](.github/workflows/release.yml): unit tests, a signed release build and a GitHub release with `tail-v1.0.apk`.
+The signing key is never in the repo. It lives in four repository secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+A local signed build: `source ~/.tail-release/release.env && cd app && ./gradlew :app:assembleRelease`. Without `TAIL_KEYSTORE` the release build is unsigned.
+
 ## Layout
 
 ```
