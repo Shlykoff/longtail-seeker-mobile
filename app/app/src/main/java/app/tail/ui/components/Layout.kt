@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -46,11 +47,18 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun TailDivider(modifier: Modifier = Modifier) = HorizontalDivider(modifier, thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
-/** Figma "Attribution": the "Data by Coingecko API" line that goes under every screen showing Coingecko data. */
+/** Figma "Attribution": the "Powered by Coingecko API" line (Coingecko attribution guide wording) under every screen showing Coingecko data. Tapping opens coingecko.com/en/api. */
 @Composable
 fun Attribution(modifier: Modifier = Modifier) {
+    val uri = LocalUriHandler.current
     Box(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-        Text("Data by Coingecko API", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Text(
+            "Powered by Coingecko API",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.clickable { runCatching { uri.openUri("https://www.coingecko.com/en/api?utm_source=tail&utm_medium=referral") } },
+        )
     }
 }
 

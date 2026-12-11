@@ -28,7 +28,7 @@ Not done yet: light theme.
 ## How the CoinGecko API is used
 
 The app never talks to CoinGecko directly: the key stays on the backend (Cloud Functions), never in the APK or in git.
-Every screen that shows CoinGecko data says "Data by Coingecko API".
+Every screen that shows CoinGecko data says "Powered by Coingecko API" (tappable, links to coingecko.com), following the [attribution guide](https://brand.coingecko.com/resources/attribution-guide).
 
 | Feature | CoinGecko Pro API endpoints |
 |---|---|
@@ -124,4 +124,4 @@ functions/  backend, tests, scripts/ (local API for phone testing), API.md
 
 ---
 
-Data by [CoinGecko API](https://www.coingecko.com/en/api).
+Powered by [CoinGecko API](https://www.coingecko.com/en/api).

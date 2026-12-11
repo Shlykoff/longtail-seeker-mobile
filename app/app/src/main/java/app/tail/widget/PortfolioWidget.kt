@@ -195,7 +195,7 @@ private fun ColumnScope.Body(snap: PortfolioSnapshot, history: List<Double>, wid
     Spacer(GlanceModifier.defaultWeight())
     if (wide) {
         val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(snap.updatedAt))
-        Text("Updated $time · Data by Coingecko API", style = TextStyle(color = cp(Neutral.N300), fontSize = 11.sp), maxLines = 1)
+        Text("Updated $time · Powered by Coingecko API", style = TextStyle(color = cp(Neutral.N300), fontSize = 11.sp), maxLines = 1)
     } else {
         FlagBadge(snap)
     }
