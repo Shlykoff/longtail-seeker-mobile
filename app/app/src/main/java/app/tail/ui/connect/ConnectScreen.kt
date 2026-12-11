@@ -22,7 +22,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.tail.BuildConfig
 import app.tail.ui.components.Attribution
 import app.tail.ui.components.ButtonStyle
 import app.tail.ui.components.TailButton
@@ -57,7 +56,7 @@ fun ConnectScreen(seeker: Boolean, busy: Boolean, message: String?, onConnect: (
                 "We never see your keys. Every transaction is signed in your wallet.",
                 style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )
-            if (BuildConfig.DEBUG) TailButton("Debug: continue without wallet", onSkip, Modifier.align(Alignment.CenterHorizontally), style = ButtonStyle.Text, size = app.tail.ui.components.ButtonSize.M)
+            TailButton("Explore without a wallet", onSkip, Modifier.align(Alignment.CenterHorizontally), style = ButtonStyle.Text, size = app.tail.ui.components.ButtonSize.M)
             Attribution()
         }
     }

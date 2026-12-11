@@ -21,7 +21,9 @@ Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-ta
 - Portrait only.
 - Dark theme and a component library that mirror the Figma file one to one (Inter and JetBrains Mono).
 
-Not done yet: a one-tap Buy action inside the alert notification, light theme.
+Alerts can carry a one-tap "Buy 1 SOL" action (Swap shortcut, on by default).
+
+Not done yet: light theme.
 
 ## How the CoinGecko API is used
 
@@ -89,7 +91,7 @@ Point the app at another backend, for example a local one through `adb reverse t
 ./gradlew :app:assembleDebug -PtailApiBase=http://localhost:8787/v1
 ```
 
-Debug builds show a "continue without wallet" link on the connect screen; release builds do not.
+The connect screen has an "Explore without a wallet" link: Scan, Alerts and RWA work without one, and Portfolio offers a Connect button.
 
 Backend:
 

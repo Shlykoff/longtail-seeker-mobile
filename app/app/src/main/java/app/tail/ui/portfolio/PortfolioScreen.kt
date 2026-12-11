@@ -27,6 +27,8 @@ import app.tail.data.key
 import app.tail.ui.amount
 import app.tail.ui.components.Attribution
 import app.tail.ui.components.Banner
+import app.tail.ui.components.ButtonSize
+import app.tail.ui.components.TailButton
 import app.tail.ui.components.ErrorBox
 import app.tail.ui.components.Skeleton
 import app.tail.ui.components.StatTileSkeleton
@@ -68,6 +70,7 @@ fun dayChange(p: Portfolio): Pair<Double, Double>? {
 fun PortfolioScreen(
     wallet: String?, head: Portfolio?, items: LazyPagingItems<Holding>, listState: LazyListState,
     onOpenToken: (String) -> Unit, isStale: () -> Boolean, onRefreshFailed: (String) -> Unit,
+    onConnect: () -> Unit = {}, connecting: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
     val refresh = items.loadState.refresh
@@ -81,7 +84,12 @@ fun PortfolioScreen(
         LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), state = listState) {
             item(key = "bar") { TopAppBar("Portfolio", trailing = { WalletChip(wallet) }) }
             when {
-                wallet == null -> item(key = "connect") { Text("Connect a wallet to see your portfolio.", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(20.dp)) }
+                wallet == null -> item(key = "connect") {
+                    Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Text("Connect a wallet to see your portfolio.", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                        TailButton("Connect wallet", onConnect, size = ButtonSize.M, icon = TailIcons.Wallet, enabled = !connecting)
+                    }
+                }
                 head == null && refresh is LoadState.Error -> item(key = "error") { ErrorBox(refresh.error.message ?: "Could not load the portfolio.", { items.retry() }) }
                 head == null -> {
                     item(key = "summary-skeleton") { SummarySkeleton() }

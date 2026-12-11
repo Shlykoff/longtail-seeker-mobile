@@ -12,8 +12,8 @@ android {
         applicationId = "app.tail"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
 
         // Backend base URL. Override: ./gradlew assembleDebug -PtailApiBase=http://10.0.2.2:8787/v1
         val apiBase = (project.findProperty("tailApiBase") as String?)

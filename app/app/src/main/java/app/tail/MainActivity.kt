@@ -144,6 +144,7 @@ fun TailApp(vm: MainViewModel, activity: ComponentActivity, sender: ActivityResu
                         PortfolioScreen(
                             wallet, head, vm.portfolioPaging.collectAsLazyPagingItems(), vm.portfolioListState,
                             onOpenToken = vm::analyze, isStale = vm::portfolioStale, onRefreshFailed = { vm.snack.value = "$it Showing the last data." },
+                            onConnect = { vm.connect(activity, sender) }, connecting = walletBusy,
                         )
                     }
                     Tab.RWA -> {
