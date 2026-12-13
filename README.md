@@ -10,9 +10,9 @@ Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-ta
 
 ## Demo video (1 min)
 
-[![Tail demo video](store/video/v3-thumbnail.png)](https://youtu.be/-pazl6YDoHg)
+https://github.com/user-attachments/assets/0c9b3c2c-2579-4c25-98f3-a949d6f49981
 
-The video uses a public demo wallet, so no real funds are involved.
+Also on [YouTube](https://youtu.be/-pazl6YDoHg). The video uses a public demo wallet, so no real funds are involved.
 
 ## Install
 
