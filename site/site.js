@@ -1,4 +1,19 @@
 (function () {
+  // Demo video: swap the poster for an in-page YouTube player on click (nothing from YouTube loads before that)
+  var open = document.querySelector('.demo-open');
+  if (open) {
+    open.addEventListener('click', function (e) {
+      e.preventDefault();
+      var box = open.parentElement;
+      var f = document.createElement('iframe');
+      f.src = 'https://www.youtube-nocookie.com/embed/' + open.dataset.yt + '?autoplay=1&rel=0&modestbranding=1&playsinline=1';
+      f.title = 'Tail demo video';
+      f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      f.allowFullscreen = true;
+      box.replaceChildren(f);
+    });
+  }
+
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // Back-to-top button
