@@ -8,6 +8,12 @@ shown at each step: scan, alert, swap, portfolio.
 
 Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-tail), Seeker Mobile track.
 
+## Demo video (1 min)
+
+[![Tail demo video](store/video/v3-thumbnail.png)](https://youtu.be/-pazl6YDoHg)
+
+The video uses a public demo wallet, so no real funds are involved.
+
 ## What works
 
 - **Connect**: Seeker Connect on a certified Seeker, otherwise Mobile Wallet Adapter with Solflare, Phantom or any other wallet. Connecting also runs a free Sign-In with Solana (no transaction, no funds move).
