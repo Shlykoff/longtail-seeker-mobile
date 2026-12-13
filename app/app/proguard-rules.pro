@@ -23,3 +23,7 @@
 # Room (via WorkManager) instantiates the generated *_Impl through reflection; R8 otherwise strips its public no-arg constructor and the
 # release build crashes at startup with "Failed to create an instance of androidx.work.impl.WorkDatabase".
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
+
+# WorkManager creates the input merger through reflection (Class.newInstance). R8 strips OverwritingInputMerger's no-arg constructor, so in the
+# release build every work request fails with "Could not create Input Merger" and the home-screen widget (a Glance session worker) never loads.
+-keep class * extends androidx.work.InputMerger { <init>(); }
