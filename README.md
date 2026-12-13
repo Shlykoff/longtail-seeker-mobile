@@ -71,6 +71,8 @@ Verdict rules are in [`functions/src/verdict.ts`](functions/src/verdict.ts). Unk
 
 ## Stack
 
+Started from the official Solana Mobile `kotlin-compose-minimal` template (`npx solana-mobile@latest create`, first commit `5a9c503`, 9 Dec). Everything in the app and the backend was built after that, during the hackathon.
+
 - `app/`: Kotlin, Jetpack Compose (Material 3), Paging 3, CameraX, ML Kit, Coil, Seeker Connect, MWA. minSdk 26, arm64 and armeabi-v7a.
 - `functions/`: Firebase Cloud Functions v2 (TypeScript), Firestore for alerts and devices. API contract: [`functions/API.md`](functions/API.md).
 - Swaps: Jupiter Swap v2, proxied by the backend.
