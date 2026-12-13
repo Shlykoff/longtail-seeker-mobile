@@ -38,6 +38,13 @@ h2{font-size:clamp(28px,3.6vw,40px);letter-spacing:-.015em;margin:0 0 12px;line-
 .card p{margin:0;color:var(--muted);font-size:15.5px}
 .chip{display:inline-block;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:600;margin-bottom:14px}
 .chip.g{background:#1c5438;color:var(--green)}.chip.a{background:#684808;color:var(--amber)}.chip.r{background:#5f1611;color:var(--red)}.chip.i{background:var(--indigo-deep);color:#e1e2f9}
+.demo{position:relative;display:block;max-width:760px;border-radius:22px;overflow:hidden;border:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.45);transition:transform .35s ease,box-shadow .35s ease}
+.demo img{display:block;width:100%;height:auto}
+.demo .play{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:50%;display:grid;place-items:center;background:rgba(156,159,236,.92);color:#12145e;box-shadow:0 10px 30px rgba(0,0,0,.45);transition:transform .3s ease,background-color .3s ease}
+.demo .play svg{margin-left:4px}
+.demo:hover{transform:translateY(-3px)}
+.demo:hover .play{transform:scale(1.08);background:#b3b5f2}
+.demo:focus-visible{outline:2px solid var(--indigo);outline-offset:4px}
 .gallery{display:flex;gap:16px;overflow-x:auto;padding-bottom:16px;scroll-snap-type:x mandatory}
 .gallery img{transition:transform .35s ease;width:260px;max-width:none;flex:none;border-radius:22px;border:1px solid var(--line);scroll-snap-align:start}
 .steps{counter-reset:s;display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:0;list-style:none;margin:0}
