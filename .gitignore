@@ -13,3 +13,10 @@ dist/
 *-debug.log
 functions/lib/
 .vercel
+
+# local-only: not for GitHub
+CONCEPT.md
+store/video/*
+!store/video/v3-thumbnail.png
+!store/video/v3-tail-promo.srt
+store/play/screenshots/raw/

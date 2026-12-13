@@ -1,0 +1,47 @@
+1
+00:00:00,200 --> 00:00:02,550
+Memecoins rug you in minutes.
+
+2
+00:00:02,800 --> 00:00:06,365
+Point. Scan. Know in 3 seconds.
+
+3
+00:00:06,615 --> 00:00:12,865
+8 checks. Real evidence. Plain words.
+
+4
+00:00:13,115 --> 00:00:16,838
+Token, pool and holder data from Coingecko API.
+
+5
+00:00:17,088 --> 00:00:23,438
+Connect any Mobile Wallet Adapter wallet.
+
+6
+00:00:23,688 --> 00:00:28,638
+One tap to buy. You sign in your wallet.
+
+7
+00:00:28,888 --> 00:00:35,238
+Set an alert on price, liquidity or holders.
+
+8
+00:00:35,488 --> 00:00:37,638
+Get the push.
+
+9
+00:00:37,888 --> 00:00:40,038
+Check. Buy in one tap.
+
+10
+00:00:40,288 --> 00:00:47,638
+Your portfolio and red flags, on your home screen.
+
+11
+00:00:47,888 --> 00:00:55,038
+Tokenized stocks and ETFs too. Over 1,000 assets.
+
+12
+00:00:55,188 --> 00:00:58,188
+Tail. Know the token before you touch it.
