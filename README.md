@@ -14,6 +14,21 @@ Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-ta
 
 The video uses a public demo wallet, so no real funds are involved.
 
+## Install
+
+- **APK**: [`tail-v1.4.apk`](https://github.com/Shlykoff/longtail-seeker-mobile/releases/download/v1.4/tail-v1.4.apk) from the [latest release](https://github.com/Shlykoff/longtail-seeker-mobile/releases/latest) (Android 8+, signed by CI). SHA-256: `fa33c268e525800bdf1ca1cd1b4c2660e6734ff87bbb7ca859262d270be5d8a7`.
+- **Landing page**: [tail.shlykoff.com](https://tail.shlykoff.com) (same APK, install steps, privacy policy).
+- **Google Play**: package `app.tail`, version 1.4 is in review.
+
+Open the app, connect any Solana wallet (Seeker Connect or Mobile Wallet Adapter) or tap "Explore without a wallet" to try Scan, Alerts and RWA right away.
+
+<p>
+  <img src="store/play/screenshots/01-verdict-top.png" width="24%" alt="Verdict">
+  <img src="store/play/screenshots/03-verdict-checks.png" width="24%" alt="Risk checks">
+  <img src="store/play/screenshots/04-scan-recents.png" width="24%" alt="Scan">
+  <img src="store/play/screenshots/06-rwa-detail.png" width="24%" alt="RWA detail">
+</p>
+
 ## What works
 
 - **Connect**: Seeker Connect on a certified Seeker, otherwise Mobile Wallet Adapter with Solflare, Phantom or any other wallet. Connecting also runs a free Sign-In with Solana (no transaction, no funds move).
@@ -63,7 +78,7 @@ Verdict rules are in [`functions/src/verdict.ts`](functions/src/verdict.ts). Unk
 
 ## Design system
 
-The Figma file has a component library (Components page) and every screen is built from it. The Compose code follows the same split:
+[Figma file](https://www.figma.com/design/DNVsF170KbXsTf0qEbZBrQ) (Style Guide, Components, Screens, Data map; a copy to open in Figma is in [`design/tail.fig`](design/tail.fig)): a component library (Components page), and every screen is built from it. The Compose code follows the same split:
 screens in `ui/<feature>/` only compose components from `ui/components/`, which mirror the Figma component sets by name and variant.
 
 | File | Components (Figma name) |
