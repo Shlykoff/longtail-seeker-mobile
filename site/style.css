@@ -24,6 +24,9 @@ h1 em{font-style:normal;color:var(--indigo)}
 .btn.ghost:hover{border-color:var(--indigo);transform:translateY(-2px)}
 .btn.ghost{border:1px solid var(--line);color:var(--text)}
 .btn[aria-disabled=true]{cursor:default}
+.play-badge{display:inline-flex;transition:transform .3s ease,opacity .3s ease}
+.play-badge img{height:58px;width:auto}
+.play-badge:hover{transform:translateY(-2px);opacity:.92}
 .note{color:var(--muted);font-size:14px;margin-top:14px}
 .phones{position:relative;height:640px}
 .phones img{position:absolute;width:290px;border-radius:30px;border:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.55)}
@@ -49,6 +52,7 @@ h2{font-size:clamp(28px,3.6vw,40px);letter-spacing:-.015em;margin:0 0 12px;line-
 .hash code{font:500 13px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--text)}
 .gallery{display:flex;gap:16px;overflow-x:auto;padding-bottom:16px;scroll-snap-type:x mandatory}
 .gallery img{transition:transform .35s ease;width:260px;max-width:none;flex:none;border-radius:22px;border:1px solid var(--line);scroll-snap-align:start}
+#download .play-badge{margin-bottom:28px}
 .steps{counter-reset:s;display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:0;list-style:none;margin:0}
 .steps li{counter-increment:s;background:var(--surface);border-radius:20px;padding:24px}
 .steps li:before{content:counter(s);display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--indigo-deep);color:#e1e2f9;font-weight:700;margin-bottom:14px}
