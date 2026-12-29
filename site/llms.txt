@@ -1,0 +1,15 @@
+# Tail
+
+> Android app that checks a Solana token for rug-pull risk before you buy: scan or paste an address and get a plain-language verdict (Safe, Caution or High risk) with the reasons.
+
+- 8 checks: mint authority, freeze authority, honeypot flags, liquidity, pool age, top-10 holder share, developer holding, sell pressure.
+- Alerts, portfolio view, home-screen widget, real-world assets.
+- Your wallet signs every swap. Tail holds no funds, keys or seed phrases.
+- Data comes from the Coingecko API. Tail is an information tool, not financial advice.
+
+## Links
+- [Website](https://tail.shlykoff.com/)
+- [Google Play](https://play.google.com/store/apps/details?id=app.tail)
+- [Privacy policy](https://tail.shlykoff.com/privacy)
+
+Made by Shlykoff Coding: https://shlykoff.com
