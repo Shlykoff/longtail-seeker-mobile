@@ -2,7 +2,7 @@
 
 Effective December 11, 2026. Tail is an Android app that shows risk verdicts for Solana tokens. This page says what it collects, why, and who else sees it.
 
-Contact: shlykoff@gmail.com
+Contact: contact@shlykoff.com
 
 ## What Tail does not collect
 - No account, name, email, phone number or password.
